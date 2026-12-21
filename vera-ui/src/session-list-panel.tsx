@@ -125,8 +125,8 @@ export function SessionListPanel(props: {
         size="sm"
         layout="fill"
       >
-        <SegmentedControlItem value="conversation" label={copy.groupByTime} />
         <SegmentedControlItem value="project" label={copy.groupByProject} />
+        <SegmentedControlItem value="conversation" label={copy.groupByTime} />
       </SegmentedControl>
     </div>
   ) : undefined;
