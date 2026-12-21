@@ -1181,6 +1181,7 @@ function SettingsPageBody(props: {
           themePalette={props.themePalette}
           appIcon={props.settings.appearance.appIcon ?? DEFAULT_APP_ICON}
           appIconDark={props.settings.appearance.appIconDark}
+          desktopPetEnabled={props.settings.desktopPet.enabled}
           onUpdate={props.onUpdateSettings}
           onThemeChange={props.onThemeChange}
           onThemePaletteChange={props.onThemePaletteChange}

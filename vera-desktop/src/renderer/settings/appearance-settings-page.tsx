@@ -165,6 +165,9 @@ export function AppearanceSettingsPage(props: {
      dedicated props above and writes through `onUpdate`. It used to accept
      the whole AppSettings object and pass it down one level, where nothing
      ever read it. */
+  /** The external desktop-pet card reads one client-owned flag, so it
+      follows the same narrow-prop pattern instead of reopening `settings`. */
+  desktopPetEnabled: boolean;
   onUpdate(patch: Parameters<typeof window.vera.settings.update>[0]): Promise<UpdateAppSettingsResult>;
   onThemeChange(pref: ThemePreference): void;
   onThemePaletteChange(palette: ThemePalette): void;
@@ -623,7 +626,13 @@ export function AppearanceSettingsPage(props: {
           </VStack>
         )}
       </SettingsSection>
-      <CustomPetSettingsSection />
+      {/* Every pet is chosen here. The external pet's toggle is the one
+          client-owned flag this page hands down; the desktop main process
+          owns launch/stop and mirrors activity to the pet. */}
+      <CustomPetSettingsSection
+        desktopPetEnabled={props.desktopPetEnabled}
+        onUpdate={props.onUpdate}
+      />
     </SettingsPage>
   );
 }

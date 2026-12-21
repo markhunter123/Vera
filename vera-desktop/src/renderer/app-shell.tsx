@@ -164,6 +164,7 @@ import { AppShellOverlays } from './app-shell-overlays';
 import type { ArchivedTasksBridge } from './settings/tasks-settings-page';
 import { CustomPetCompanion } from './custom-pet-companion';
 import { derivePetActivityState } from './custom-pet-companion-model';
+import type { DesktopPetBridgeState } from '../shared/desktop-pet-contract.js';
 import {
   defaultRuntimeHostDiagnosticTarget,
   runOnDefaultRuntimeHost,
@@ -911,6 +912,31 @@ function AppShellContent({
     turnActive,
     sessionStatus: activeSession?.status,
   });
+  // Desktop pet bridge: mirror the in-app companion's activity to the
+  // external desktop pet (克劳德大小姐). Fire-and-forget — a stopped pet
+  // refuses the connection and the transition is dropped; the pet's own
+  // 'ready'/'done' celebration rides the same completion nonce the sprite
+  // companion uses.
+  const prevPetBridgeStateRef = useRef<string>('idle');
+  useEffect(() => {
+    const prev = prevPetBridgeStateRef.current;
+    prevPetBridgeStateRef.current = petActivityState;
+    if (petActivityState === prev) return;
+    const state: DesktopPetBridgeState | null =
+      petActivityState === 'working'
+        ? 'working'
+        : petActivityState === 'needs-input' || petActivityState === 'blocked'
+          ? 'needs-you'
+          : petActivityState === 'idle'
+            ? 'idle'
+            : null; // 'ready' rides the completion nonce below.
+    if (state) void window.vera.desktopPet.notifyState(state).catch(() => {});
+  }, [petActivityState]);
+  useEffect(() => {
+    if (petCompletionNonce > 0) {
+      void window.vera.desktopPet.notifyState('done').catch(() => {});
+    }
+  }, [petCompletionNonce]);
   // Surface a credential-lifecycle alert directly in the chat header when
   // the active session's connection is in `needs_reauth` / `error` or has
   // been deleted entirely with no usable default. Main resolves credential

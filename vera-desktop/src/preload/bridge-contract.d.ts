@@ -107,6 +107,11 @@ import type {
   SpeechSttConfigureResult,
   SpeechSttTranscribeResult,
 } from '../shared/speech-contract.js';
+import type {
+  DesktopPetBridgeState,
+  DesktopPetNotifyResult,
+  DesktopPetStatus,
+} from '../shared/desktop-pet-contract.js';
 import type { PetPackManifestV1 } from '@vera/core/pet';
 import type { WorkBoardItem, WorkBoardListQuery, WorkBoardPage } from '@vera/core/work-board';
 import type { WorkBoardMutationOptions } from '@vera/storage/work-board-store';
@@ -1261,6 +1266,10 @@ export interface VeraBridge {
     configure(input: SpeechSttConfigureInput): Promise<SpeechSttConfigureResult>;
     clearConfig(): Promise<void>;
     transcribe(audio: Uint8Array): Promise<SpeechSttTranscribeResult>;
+  };
+  desktopPet: {
+    getStatus(): Promise<DesktopPetStatus>;
+    notifyState(state: DesktopPetBridgeState): Promise<DesktopPetNotifyResult>;
   };
   notifications: {
     /** Fire-and-forget: report that an agent turn reached a terminal

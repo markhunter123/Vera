@@ -77,6 +77,11 @@ import type {
   SpeechSttConfigureResult,
   SpeechSttTranscribeResult,
 } from '../shared/speech-contract.js';
+import type {
+  DesktopPetBridgeState,
+  DesktopPetNotifyResult,
+  DesktopPetStatus,
+} from '../shared/desktop-pet-contract.js';
 import {
   projectDesktopExternalSessionCatalogItem,
   type DesktopExternalSessionCatalogItem,
@@ -2832,6 +2837,17 @@ const veraBridge = {
     },
     transcribe(audio: Uint8Array): Promise<SpeechSttTranscribeResult> {
       return ipcRenderer.invoke('speech:transcribe', { audio });
+    },
+  },
+  desktopPet: {
+    // External desktop pet (克劳德大小姐): status read for the settings
+    // surface + fire-and-forget activity-state mirror. Toggle ownership
+    // lives in the client settings (`desktopPet.enabled`), not here.
+    getStatus(): Promise<DesktopPetStatus> {
+      return ipcRenderer.invoke('desktop-pet:get-status');
+    },
+    notifyState(state: DesktopPetBridgeState): Promise<DesktopPetNotifyResult> {
+      return ipcRenderer.invoke('desktop-pet:notify-state', state);
     },
   },
   notifications: {

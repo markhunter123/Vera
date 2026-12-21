@@ -148,6 +148,7 @@ import { buildClientSettingsTools } from "./client-settings-tools.js";
 import { createClientSettingsEffects } from "./client-settings-effects.js";
 import { registerClientSettingsIpc } from "./client-settings-ipc-main.js";
 import { registerSpeechIpc } from "./speech-ipc-main.js";
+import { registerDesktopPetIpc } from "./desktop-pet-main.js";
 import { startClientSettingsWatcher } from "./client-settings-watcher.js";
 import { registerRuntimeHostGitHubCopilotIpc } from "./runtime-host-github-copilot-ipc-main.js";
 import { registerRuntimeHostArtifactsIpc } from "./runtime-host-artifacts-ipc-main.js";
@@ -650,6 +651,7 @@ const clientSettingsTools = buildClientSettingsTools({
   update: async (patch) => {
     const settings = await settingsStore.update(patch);
     await clientSettingsEffects.apply(settings, true);
+    await desktopPetIpc.apply(settings);
     return settings;
   },
   confirm: async (changes) => {
@@ -726,6 +728,7 @@ mcpManager.onChange(() => {
 
 registerPersistentClientIpc();
 registerPetPackIpc({ ipcMain, workspaceRoot, mainWindowController, settingsStore });
+const desktopPetIpc = registerDesktopPetIpc({ ipcMain, settingsStore });
 const workBoardIpc = registerWorkBoardIpc({
   ipcMain,
   workspaceRoot,
@@ -1415,6 +1418,7 @@ function registerPersistentClientIpc(): void {
     settingsStore,
     apply: async (settings) => {
       await clientSettingsEffects.apply(settings, true);
+      await desktopPetIpc.apply(settings);
     },
   });
   registerSpeechIpc({ ipcMain, credentialStore });
@@ -1424,6 +1428,7 @@ function registerPersistentClientIpc(): void {
     botRegistry,
     applySettingsRuntimeEffects: async (settings) => {
       await clientSettingsEffects.apply(settings, true);
+      await desktopPetIpc.apply(settings);
     },
     productVersion: app.getVersion(),
     openExternal: (url) => shell.openExternal(url),

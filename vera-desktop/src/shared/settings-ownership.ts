@@ -60,6 +60,7 @@ export function clientOwnedSettingsPatch(
     ...(patch.notifications ? { notifications: patch.notifications } : {}),
     ...(patch.workHub ? { workHub: patch.workHub } : {}),
     ...(patch.voiceInput ? { voiceInput: patch.voiceInput } : {}),
+    ...(patch.desktopPet ? { desktopPet: patch.desktopPet } : {}),
     ...(patch.projects ? { projects: patch.projects } : {}),
     ...(patch.system ? { system: patch.system } : {}),
   };
@@ -102,6 +103,7 @@ export function projectClientOwnedSettings(
     notifications: client.notifications,
     workHub: client.workHub,
     voiceInput: client.voiceInput,
+    desktopPet: client.desktopPet,
     system: client.system,
   };
 }

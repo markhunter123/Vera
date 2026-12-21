@@ -1,25 +1,6 @@
-/*
- * Licensed to the Apache Software Foundation (ASF) under one
- * or more contributor license agreements.  See the NOTICE file
- * distributed with this work for additional information
- * regarding copyright ownership.  The ASF licenses this file
- * to you under the Apache License, Version 2.0 (the
- * "License"); you may not use this file except in compliance
- * with the License.  You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing,
- * software distributed under the License is distributed on an
- * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
- * KIND, either express or implied.  See the License for the
- * specific language governing permissions and limitations
- * under the License.
- */
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@astryxdesign/core';
-import { Badge, Button, useMountedRef, useToast, useUiLocale } from '@vera/ui';
+import { Badge, Button, Switch, useMountedRef, useToast, useUiLocale } from '@vera/ui';
 import { SettingsRow, SettingsSection } from './settings-section';
 import { settingsActionErrorMessage } from './settings-error-copy';
 import { getSettingsPreferencesCopy } from '../locales/settings-preferences-copy.js';
@@ -29,6 +10,8 @@ import {
   upsertCustomPet,
   type CustomPetLibrarySnapshot,
 } from './custom-pet-library-model.js';
+import type { UpdateAppSettingsResult } from '@vera/core/settings';
+import type { DesktopPetStatus } from '../../shared/desktop-pet-contract.js';
 
 const EMPTY_LIBRARY: CustomPetLibrarySnapshot = {
   pets: [],
@@ -41,10 +24,25 @@ type PetMutation =
   | `select:${string}`
   | `remove:${string}`;
 
-export function CustomPetSettingsSection() {
+/**
+ * Settings · 外观 · 自定义宠物.
+ *
+ * The rows below the status line are the PetPacks the user imported; they
+ * share one selection. The external pet (克劳德大小姐) is not a PetPack: it
+ * runs as its own process behind the client-owned `desktopPet.enabled` flag,
+ * so it can be on at the same time as a PetPack. It is the first row, and the
+ * status line names whatever is in use across both.
+ */
+export function CustomPetSettingsSection(props: {
+  desktopPetEnabled: boolean;
+  onUpdate(
+    patch: Parameters<typeof window.vera.settings.update>[0],
+  ): Promise<UpdateAppSettingsResult>;
+}) {
   const locale = useUiLocale();
   const preferencesCopy = getSettingsPreferencesCopy(locale);
   const copy = preferencesCopy.pets;
+  const general = preferencesCopy.general;
   const sections = preferencesCopy.sections;
   const toast = useToast();
   const mountedRef = useMountedRef();
@@ -52,6 +50,10 @@ export function CustomPetSettingsSection() {
   const [library, setLibrary] = useState<CustomPetLibrarySnapshot>(EMPTY_LIBRARY);
   const [loading, setLoading] = useState(true);
   const [mutation, setMutation] = useState<PetMutation | null>(null);
+  // `undefined` means the state has not been read; the row then shows no
+  // run-state line rather than guessing.
+  const [externalStatus, setExternalStatus] = useState<DesktopPetStatus | undefined>(undefined);
+  const [externalBusy, setExternalBusy] = useState(false);
 
   const refreshLibrary = useCallback(async (options?: {
     showLoading?: boolean;
@@ -94,6 +96,38 @@ export function CustomPetSettingsSection() {
       unsubscribe();
     };
   }, [refreshLibrary]);
+
+  const refreshExternalStatus = useCallback(async () => {
+    try {
+      const next = await window.vera.desktopPet.getStatus();
+      if (mountedRef.current) setExternalStatus(next);
+    } catch {
+      // Unknown state: the switch stays usable from the settings flag alone
+      // and the next toggle reads it again.
+    }
+  }, [mountedRef]);
+
+  useEffect(() => {
+    void refreshExternalStatus();
+    if (!props.desktopPetEnabled) return;
+    // The pet needs a moment to start listening after it is spawned, so the
+    // first read can correctly say "not running" and go stale right after.
+    const timer = setTimeout(() => void refreshExternalStatus(), 1500);
+    return () => clearTimeout(timer);
+  }, [refreshExternalStatus, props.desktopPetEnabled]);
+
+  async function setExternalPetEnabled(enabled: boolean): Promise<void> {
+    setExternalBusy(true);
+    try {
+      await props.onUpdate({ desktopPet: { enabled } });
+    } catch (error) {
+      if (mountedRef.current) {
+        toast.error(general.desktopPetFailed, settingsActionErrorMessage(error, locale));
+      }
+    } finally {
+      if (mountedRef.current) setExternalBusy(false);
+    }
+  }
 
   async function importPet() {
     refreshTicketRef.current += 1;
@@ -179,6 +213,32 @@ export function CustomPetSettingsSection() {
   const selectedPet = library.pets.find((pet) => pet.id === library.selectedPetId);
   const actionDisabled = loading || mutation !== null;
 
+  // Only a positive "no known install" disables the external pet's switch. An
+  // unreadable status leaves it usable from the settings flag alone.
+  const externalMissing = externalStatus !== undefined && externalStatus.dir === null;
+  const activePetNames = [
+    ...(selectedPet ? [selectedPet.displayName] : []),
+    ...(props.desktopPetEnabled ? [copy.externalName] : []),
+  ];
+  // The run state is only worth the helper line while the pet is switched on;
+  // otherwise the line says what the pet is.
+  const externalRunState = !props.desktopPetEnabled || externalStatus === undefined
+    ? ''
+    : externalStatus.running
+      ? externalStatus.external
+        ? `${general.desktopPetRunning}${general.desktopPetExternal}`
+        : general.desktopPetRunning
+      : general.desktopPetStopped;
+  const externalDescription = externalMissing
+    ? general.desktopPetMissing
+    : externalRunState || copy.externalHelp;
+
+  /** "关闭宠物" means every pet: the external one first, then the PetPack. */
+  async function disablePets() {
+    if (props.desktopPetEnabled) await setExternalPetEnabled(false);
+    if (library.selectedPetId !== null) await selectPet(null);
+  }
+
   return (
     <SettingsSection
       title={sections.pets}
@@ -197,19 +257,33 @@ export function CustomPetSettingsSection() {
         label={copy.status}
         description={loading
           ? copy.loading
-          : selectedPet
-            ? copy.activePet(selectedPet.displayName)
+          : activePetNames.length > 0
+            ? copy.activePet(activePetNames)
             : copy.disabled}
-        end={loading ? undefined : selectedPet ? (
+        end={loading ? undefined : activePetNames.length > 0 ? (
           <Button
             variant="secondary"
             size="sm"
-            isDisabled={actionDisabled}
-            onClick={() => void selectPet(null)}
-            label={mutation === 'disable' ? copy.disabling : copy.disable}
+            isDisabled={actionDisabled || externalBusy}
+            onClick={() => void disablePets()}
+            label={mutation === 'disable' || externalBusy ? copy.disabling : copy.disable}
           />
         ) : (
           <Badge variant="neutral" label={copy.disabled} />
+        )}
+      />
+
+      <SettingsRow
+        label={copy.externalName}
+        description={externalDescription}
+        end={(
+          <Switch
+            label={copy.externalName}
+            isLabelHidden
+            value={props.desktopPetEnabled}
+            isDisabled={externalMissing || externalBusy}
+            changeAction={setExternalPetEnabled}
+          />
         )}
       />
 

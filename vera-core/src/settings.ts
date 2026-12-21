@@ -517,6 +517,17 @@ export interface VoiceInputSettings {
 }
 
 /**
+ * Client-owned opt-in for the external desktop pet overlay (克劳德大小姐 /
+ * Claude-girl). `enabled` lets the desktop main process launch the pet as its
+ * own Electron process and mirror companion activity to it. The pet is a
+ * third-party app living in its own folder; Vera only spawns it and forwards
+ * activity-state transitions over its localhost HTTP API (127.0.0.1:47321).
+ */
+export interface DesktopPetSettings {
+  enabled: boolean;
+}
+
+/**
  * System-level power behavior (Settings surface: the 定时任务 page's
  * capability row). Scheduled tasks are driven by an in-process timer; when
  * the machine sleeps, that timer is frozen and reminders silently never
@@ -559,6 +570,7 @@ export interface AppSettings {
   notifications: NotificationSettings;
   workHub: WorkHubSettings;
   voiceInput: VoiceInputSettings;
+  desktopPet: DesktopPetSettings;
   system: SystemSettings;
   shell: ShellSettings;
   subagents: SubagentSettings;
@@ -679,6 +691,7 @@ export type UpdateAppSettingsInput = Partial<{
   notifications: Partial<NotificationSettings>;
   workHub: Partial<WorkHubSettings>;
   voiceInput: Partial<VoiceInputSettings>;
+  desktopPet: Partial<DesktopPetSettings>;
   system: Partial<SystemSettings>;
   shell: Partial<ShellSettings>;
   webSearch: WebSearchSettingsPatch;
@@ -766,6 +779,11 @@ export function createDefaultSettings(): AppSettings {
       // Off by default: recording audio is an explicit opt-in.
       enabled: false,
     },
+    desktopPet: {
+      // Off by default: spawning an external overlay process is an explicit
+      // opt-in, never a silent default.
+      enabled: false,
+    },
     system: {
       // Off by default: holding a power-save blocker is an explicit,
       // battery-affecting opt-in, not a silent default.
@@ -850,6 +868,10 @@ export function mergeSettings(current: AppSettings, patch: UpdateAppSettingsInpu
       ...current.voiceInput,
       ...(patch.voiceInput ?? {}),
     },
+    desktopPet: {
+      ...current.desktopPet,
+      ...(patch.desktopPet ?? {}),
+    },
     system: {
       ...current.system,
       ...(patch.system ?? {}),
@@ -885,6 +907,7 @@ export function normalizeSettings(input: unknown): AppSettings {
     notifications: value.notifications,
     workHub: value.workHub,
     voiceInput: value.voiceInput,
+    desktopPet: value.desktopPet,
     system: value.system,
     shell: value.shell,
     subagents: value.subagents,
@@ -986,6 +1009,9 @@ export function normalizeSettings(input: unknown): AppSettings {
     // the microphone button as a truthy/falsy non-boolean.
     voiceInput: {
       enabled: typeof base.voiceInput.enabled === 'boolean' ? base.voiceInput.enabled : false,
+    },
+    desktopPet: {
+      enabled: typeof base.desktopPet.enabled === 'boolean' ? base.desktopPet.enabled : false,
     },
     // Fail-closed boolean coercion, same reasoning as
     // `notifications.runComplete`: a non-boolean `keepSystemAwake` (from a
