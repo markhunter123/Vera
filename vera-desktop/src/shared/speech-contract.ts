@@ -20,16 +20,20 @@
 /**
  * Renderer ↔ main contract for voice input (speech-to-text).
  *
- * Secrets never cross back to the renderer: configuration writes go
- * forward into the desktop credential store, reads return only a
- * masked SecretId for display, and transcription sends audio one way.
+ * The SecretKey never crosses back to the renderer: configuration
+ * writes go forward into the desktop credential store and reads return
+ * only display material — the SecretId in plaintext (it is an account
+ * identifier, and the settings form shows it verbatim) plus a masked
+ * form for compact status lines. Transcription sends audio one way.
  * Failure reasons are stable slugs so the renderer can map them to
  * localized copy without parsing error strings.
  */
 
 export interface SpeechSttConfigStatus {
   readonly configured: boolean;
-  /** `AKIDxxxx…wxyz` — safe for display; null when unconfigured. */
+  /** Full SecretId for the settings form's plaintext display; null when unconfigured. */
+  readonly secretId: string | null;
+  /** `AKIDxxxx…wxyz` — compact form for status lines; null when unconfigured. */
   readonly secretIdMasked: string | null;
 }
 

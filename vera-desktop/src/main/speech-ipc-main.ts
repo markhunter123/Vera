@@ -33,10 +33,12 @@ import {
 /**
  * Voice-input IPC: settings form writes Tencent Cloud ASR credentials
  * into the desktop credential store (never settings.json — that file
- * flows through config-transfer export), reads give back only a masked
- * SecretId, and transcription takes the renderer's recorded WAV and
- * returns text. Handlers never throw to the renderer: failures come
- * back as `{ ok: false, reason }` so the UI maps them to localized copy.
+ * flows through config-transfer export), reads give back the SecretId
+ * in plaintext (account identifier, shown verbatim in the settings
+ * form) with the SecretKey never crossing back, and transcription
+ * takes the renderer's recorded WAV and returns text. Handlers never
+ * throw to the renderer: failures come back as `{ ok: false, reason }`
+ * so the UI maps them to localized copy.
  */
 
 const STT_SLUG = "tencent-asr";
@@ -80,6 +82,7 @@ export function registerSpeechIpc(deps: {
     const stored = await loadSttCredentials(deps.credentialStore);
     return {
       configured: stored !== null,
+      secretId: stored ? stored.secretId : null,
       secretIdMasked: stored ? maskSecretId(stored.secretId) : null,
     };
   });

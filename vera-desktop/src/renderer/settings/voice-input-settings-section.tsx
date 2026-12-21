@@ -42,7 +42,9 @@ import { getSettingsPreferencesCopy } from '../locales/settings-preferences-copy
  * `voiceInput.enabled` setting; the key form writes Tencent Cloud ASR
  * credentials through `speech:configure` into the desktop credential
  * store — never into settings.json, which config-transfer exports.
- * The renderer only ever reads back a masked SecretId.
+ * The renderer reads back the SecretId in plaintext (account identifier,
+ * echoed into the form) and a masked form for the status line; the
+ * SecretKey is single-write and never crosses back.
  */
 export function VoiceInputSettingsSection(props: {
   enabled: boolean;
@@ -66,7 +68,14 @@ export function VoiceInputSettingsSection(props: {
   const refreshStatus = useCallback(async () => {
     try {
       const status = await window.vera.speech.configStatus();
-      if (mountedRef.current) setConfiguredStatus(status);
+      if (!mountedRef.current) return;
+      setConfiguredStatus(status);
+      // Plaintext echo: the SecretId is an account identifier, so the form
+      // shows the stored value verbatim — but only into an empty field, so a
+      // re-read can never clobber what the user is mid-typing.
+      if (status.configured && status.secretId) {
+        setSecretId((current) => (current.trim().length === 0 ? status.secretId! : current));
+      }
     } catch {
       // Leave the status unknown; the save/clear actions report their own
       // failures and the next visit retries the read.
@@ -93,7 +102,9 @@ export function VoiceInputSettingsSection(props: {
         toast.error(copy.voiceSaveFailed, copy.voiceFieldInvalid);
         return;
       }
-      setSecretId('');
+      // Keep the SecretId visible (plaintext echo); only the SecretKey is
+      // single-write — it clears since it can never be read back.
+      setSecretId(secretId.trim());
       setSecretKey('');
       setConfiguredStatus({ configured: true, secretIdMasked: result.secretIdMasked });
       toast.success(copy.voiceSaved);
@@ -112,6 +123,7 @@ export function VoiceInputSettingsSection(props: {
     try {
       await window.vera.speech.clearConfig();
       if (!mountedRef.current) return;
+      setSecretId('');
       setConfiguredStatus({ configured: false, secretIdMasked: null });
     } catch (error) {
       if (mountedRef.current) {

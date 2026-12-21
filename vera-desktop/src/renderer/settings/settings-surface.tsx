@@ -86,6 +86,7 @@ import { settingsActionErrorMessage } from './settings-error-copy';
 import { ImportTasksSettingsPage } from './import-tasks-settings-page';
 import { TasksSettingsPage, type ArchivedTasksBridge } from './tasks-settings-page';
 import { UsageSettingsPage } from './usage-settings-page';
+import { VoiceInputSettingsSection } from './voice-input-settings-section';
 import { WebSearchSettingsPage } from './web-search-settings-page';
 import type { UiLocaleUpdateGate } from './ui-locale-update-gate';
 import { getSettingsSharedCopy } from '../locales/settings-shared-copy.js';
@@ -1111,6 +1112,14 @@ function SettingsPageBody(props: {
             initialCreateProviderType={props.initialCreateProviderType}
             onInitialCreateProviderConsumed={props.onInitialCreateProviderConsumed}
             onInitialCatalogConsumed={props.onInitialProviderCatalogConsumed}
+          />
+          {/* 语音识别: client-owned toggle + Tencent Cloud ASR keys (stored in
+              the desktop credential store, not settings.json). Lives under the
+              connection list — the user asked for it on the 模型 page, not
+              通用, since it configures a model-like service integration. */}
+          <VoiceInputSettingsSection
+            enabled={props.settings.voiceInput.enabled}
+            onUpdate={props.onUpdateSettings}
           />
         </SettingsPage>
       );
