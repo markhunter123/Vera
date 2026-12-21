@@ -107,6 +107,7 @@ function ThemePreviewPane(props: { mode: 'light' | 'dark' }) {
  */
 const APP_ICON_GROUPS: ReadonlyArray<{
   id:
+    | 'official'
     | 'mascot'
     | 'blue'
     | 'contrast'
@@ -121,8 +122,9 @@ const APP_ICON_GROUPS: ReadonlyArray<{
     | 'highContrast';
   icons: ReadonlyArray<AppIcon>;
 }> = [
+  { id: 'official', icons: ['sky'] },
   { id: 'mascot', icons: ['default', 'mono'] },
-  { id: 'blue', icons: ['sky', 'cyan', 'ice', 'pale-inverted'] },
+  { id: 'blue', icons: ['cyan', 'ice', 'pale-inverted'] },
   { id: 'contrast', icons: ['ink', 'paper', 'graphite'] },
   { id: 'pencil', icons: ['pencil-kraft', 'pencil-sky', 'pencil-navy'] },
   { id: 'mountain', icons: ['alpine', 'dusk', 'night', 'forest'] },

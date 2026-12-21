@@ -26,11 +26,12 @@
  *
  * Outlines are generated from Nunito 700 (rounded letterforms matching the
  * original brand style) and scale into the 460:120 viewBox below; the same
- * paths render the lockup in `vera-desktop/assets/icon.png`, so the
- * empty-state mark and the dock icon cannot drift apart. Paths are filled
- * with `currentColor` so the mark inherits the surface's text colour and
- * works in both themes; callers set the opacity they want rather than
- * baking a tint in here.
+ * paths used to render the lockup in `vera-desktop/assets/icon.png` (the
+ * icon has since moved to the official artwork master, so the empty-state
+ * mark and the dock icon are intentionally no longer the same glyph). Paths
+ * are filled with `currentColor` so the mark inherits the surface's text
+ * colour and works in both themes; callers set the opacity they want rather
+ * than baking a tint in here.
  */
 
 import type { CSSProperties } from 'react';

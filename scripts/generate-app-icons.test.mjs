@@ -43,6 +43,9 @@ const NOT_GENERATED = new Set([
   'default',
   // Its grayscale companion is a derived export of that same mark.
   'mono',
+  // sky is the official raster tile; it ships from the committed bitmap
+  // master via generate-official-icon-assets.py, not from geometry.
+  'sky',
 ]);
 
 function python() {

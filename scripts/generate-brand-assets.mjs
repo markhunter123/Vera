@@ -19,9 +19,12 @@
 
 /**
  * Regenerate the canonical brand assets:
- *   vera-desktop/assets/icon.png          — 1024x1024 transparent app mark
  *   .github/assets/vera-hero.en.png       — 1774x887 English banner
  *   .github/assets/vera-hero.zh-CN.png    — 1774x887 Chinese banner
+ *
+ * (icon.png used to be shot here from the geometric mark SVG; it now derives
+ * from the official bitmap master via scripts/generate-official-icon-assets.py
+ * so the window icon matches the shipped `sky` tile.)
  *
  * The diamond mark geometry is shared with scripts/generate-app-icons.py via
  * the exported SVGs below (same constants, duplicated here so the mark and
@@ -69,31 +72,6 @@ const mark = (x, y, scale, colors) =>
   `<g transform="translate(${x - MARK_BOX.x * scale},${y - MARK_BOX.y * scale}) scale(${scale})">` +
   markPaths(colors) + '</g>';
 
-// ---- icon.png: transparent app mark (no tile, mark only) -------------------
-// The apex miter joins extend past the stroke centerline box, so the ink
-// bounding box is taller than MARK_BOX; scale and center on the true ink.
-function markInkBox() {
-  const ax = CHEV_TOP[0][0] - CHEV_TOP[1][0];
-  const ay = CHEV_TOP[0][1] - CHEV_TOP[1][1];
-  const bx = CHEV_TOP[2][0] - CHEV_TOP[1][0];
-  const by = CHEV_TOP[2][1] - CHEV_TOP[1][1];
-  const cosA = (ax * bx + ay * by) / (Math.hypot(ax, ay) * Math.hypot(bx, by));
-  const miterTip = STROKE / 2 / Math.sqrt((1 - cosA) / 2);
-  const top = CHEV_TOP[1][1] - miterTip;
-  const bottom = CHEV_BOT[1][1] + miterTip;
-  return { x: MARK_BOX.x, y: top, w: MARK_BOX.w, h: bottom - top };
-}
-
-function iconSvg() {
-  const ink = markInkBox();
-  const k = (0.96 * 1024) / ink.h;
-  const inkLeft = (1024 - ink.w * k) / 2;
-  const inkTop = (1024 - ink.h * k) / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-  ${mark(inkLeft, inkTop + (MARK_BOX.y - ink.y) * k, k, { tip: '#FFFFFF', body: '#1B5EC2' })}
-</svg>`;
-}
-
 // ---- hero banners -----------------------------------------------------------
 function heroSvg(tagline, fontFamily) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1774 887" width="1774" height="887">
@@ -137,7 +115,6 @@ async function shoot(page, svg, width, height, path, transparent = false) {
 }
 
 const out = {
-  icon: fileURLToPath(new URL('../vera-desktop/assets/icon.png', import.meta.url)),
   heroEn: fileURLToPath(new URL('../.github/assets/vera-hero.en.png', import.meta.url)),
   heroZh: fileURLToPath(new URL('../.github/assets/vera-hero.zh-CN.png', import.meta.url)),
 };
@@ -145,7 +122,6 @@ const out = {
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
-  await shoot(page, iconSvg(), 1024, 1024, out.icon, true);
   await shoot(page, heroSvg('Your personal AI agent', 'Segoe UI, sans-serif'), 1774, 887, out.heroEn);
   await shoot(page, heroSvg('你的个人 AI 助手', 'Microsoft YaHei, PingFang SC, sans-serif'), 1774, 887, out.heroZh);
 } finally {

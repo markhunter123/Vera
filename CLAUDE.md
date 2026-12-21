@@ -94,8 +94,9 @@ node native/runtime-host-peer/build.mjs
 
 ### 5. 图标资产可复现性
 
-- 图标由 `scripts/generate-app-icons.py` 的几何常量渲染（Beacon T 标记），`--check` 字节级校验；改几何必须重跑生成器
-- `mono.png`（透明黑标）由该脚本透明渲染；`icon.png` 与 hero 横幅由 `scripts/generate-brand-assets.mjs`（Playwright Chromium）合成
+- 几何图标由 `scripts/generate-app-icons.py` 的几何常量渲染（Beacon T 标记），`--check` 字节级校验；改几何必须重跑生成器
+- `sky.png`（官方金属 V 图，即 `DEFAULT_APP_ICON`）与 `icon.png`、`vera-mark.ico` 由 `scripts/generate-official-icon-assets.py` 从已提交图源 `scripts/assets/app-icon-official.png` 确定性衍生（图源已去除生成水印），`--check` 字节级校验；改图源必须重跑生成器
+- `mono.png`（透明黑标）由几何脚本透明渲染；hero 横幅由 `scripts/generate-brand-assets.mjs`（Playwright Chromium）合成
 - 修改 Cargo/package 版本号或几何后，相关 CI 校验会对照重生成结果
 
 ### 6. 文档约定

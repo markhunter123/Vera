@@ -301,7 +301,9 @@ export function isAppIconTarget(value: unknown): value is AppIconTarget {
  * back.
  */
 export const DEFAULT_APP_ICON: AppIcon = 'sky';
-export const DEFAULT_APP_ICON_DARK: AppIcon = 'ink';
+// The official tile is dark metal, so it reads as-is on a dark dock — the
+// dark slot seeds with it too rather than swapping artwork behind the split.
+export const DEFAULT_APP_ICON_DARK: AppIcon = 'sky';
 
 /** The icon half of a fresh install's appearance, for resolving startup state. */
 const DEFAULT_APP_ICON_APPEARANCE: Pick<AppearanceSettings, 'appIcon' | 'appIconDark'> = {

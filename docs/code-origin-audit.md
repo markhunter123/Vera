@@ -228,13 +228,15 @@ Vera 提交 `fab537af179232cc88dc39314038000f70d15d05` 引入的内嵌浏览器�
 
 前三个使用了 ChatGPT Image。状态 PNG 是从 AI 生成的 SVG 导出的。确切的提示词未保留，且可能请求过视觉风格参考，因此此确认是来源证据，而非不存在风格或知识产权问题的保证。
 
+2026-12-18 增补：应用标识换成正式的金属 V 图标——`scripts/assets/app-icon-official.png`（已提交的位图图源）与其衍生资产 `vera-desktop/assets/app-icons/sky.png`、`vera-desktop/assets/icon.png`、`vera-desktop/assets/vera-mark.ico`。图源来自 AI 生成草稿（生成工具为豆包，无第三方图片、徽标或艺术品作为输入上传；草稿中的生成水印已在入库前清除），由 `scripts/generate-official-icon-assets.py` 确定性衍生并经 `scripts/generate-app-icons.test.mjs` 与该脚本自身的 `--check` 逐字节校验。
+
 ### 源码归档非文本清单
 
 ASF 源码校验器从候选本身读取此清单。非文本图片必须匹配以下路径之一；即使某路径列于此，可执行文件和归档的 magic 也会被拒绝。
 
 - `.github/assets/*.png`：上面记录的 AI 生成 hero 图片。
-- `vera-desktop/assets/icon.png`：上面记录的 AI 生成应用标识。
-- `vera-desktop/assets/app-icons/*.png`：`mono.png` 是贡献者从拉取请求 #3431 提交的应用标识灰度衍生；其余变体由 `scripts/generate-app-icons.py` 从 Apache 许可的几何与调色板可复现渲染，并由 `scripts/generate-app-icons.test.mjs` 逐字节校验。
+- `vera-desktop/assets/icon.png`：上面记录的 AI 生成应用标识（2026-12-18 起为官方金属 V 图源 `scripts/assets/app-icon-official.png` 的确定性衍生）。
+- `vera-desktop/assets/app-icons/*.png`：`mono.png` 是贡献者从拉取请求 #3431 提交的应用标识灰度衍生；`sky.png` 是 2026-12-18 起的官方位图图源（见上文"生成的图片"增补）衍生；其余变体由 `scripts/generate-app-icons.py` 从 Apache 许可的几何与调色板可复现渲染，并由 `scripts/generate-app-icons.test.mjs` 逐字节校验。
 - `vera-desktop/build/*.png`：来自拉取请求 #3817 的贡献者提交 DMG 素材；该贡献将 Codex 记为审查与验证协助，而非素材来源。
 - `vera-desktop/resources/status/*.png`：上面记录的状态图片，由 `scripts/generate-cu-status-icons.mjs` 可复现渲染。
 - `docs/images/**/*.png`：作为审查证据提交的 Vera 自身用户界面截图，包括拉取请求 #3584 和 #3588。
