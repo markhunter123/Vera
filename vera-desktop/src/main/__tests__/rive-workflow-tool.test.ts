@@ -267,14 +267,62 @@ async function withFakeRive(
   fn: (riveBin: string, cwd: string) => Promise<void>,
 ): Promise<void> {
   const cwd = await mkdtemp(join(tmpdir(), 'vera-rive-tool-'));
-  const riveBin = join(cwd, 'rive');
-  await writeFile(riveBin, fakeRiveScript(mode), 'utf8');
-  await chmod(riveBin, 0o755);
+  // Windows cannot execute shebang scripts: use a Node fake behind a .cmd shim.
+  const isWindows = process.platform === 'win32';
+  const riveBin = join(cwd, isWindows ? 'rive.cmd' : 'rive');
+  if (isWindows) {
+    await writeFile(join(cwd, 'rive.js'), fakeRiveNodeScript(mode), 'utf8');
+    await writeFile(riveBin, '@echo off\r\nnode "%~dp0rive.js" %*\r\n', 'utf8');
+  } else {
+    await writeFile(riveBin, fakeRiveScript(mode), 'utf8');
+    await chmod(riveBin, 0o755);
+  }
   try {
     await fn(riveBin, cwd);
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+function fakeRiveNodeScript(mode: string): string {
+  if (mode === 'ignore-term') {
+    return [
+      "const fs = require('node:fs');",
+      "fs.writeFileSync(process.env.PID_FILE, String(process.pid));",
+      "console.log('RIVE_CHILD_READY');",
+      "setTimeout(() => { console.log(JSON.stringify({ protocol: { state: 'completed' }, display: { summary: 'late' } })); }, 20000);",
+      '',
+    ].join('\n');
+  }
+  if (mode === 'sleep') {
+    return [
+      "setTimeout(() => { console.log(JSON.stringify({ protocol: { state: 'completed' }, display: { summary: 'late' } })); }, 5000);",
+      '',
+    ].join('\n');
+  }
+  if (mode === 'bad-json') {
+    return "console.log('not json');\n";
+  }
+  if (mode === 'failed-envelope') {
+    return [
+      "console.log(JSON.stringify({ error: { code: 'workflow_param_missing', message: 'workflow missing param: slack_channel', action: 'fix_arguments' } }));",
+      'process.exit(1);',
+      '',
+    ].join('\n');
+  }
+  if (mode === 'failed-secret') {
+    return [
+      "console.error('api_key=abc123-super-secret');",
+      "console.log(JSON.stringify({ error: { code: 'auth', message: 'token=abc123-super-secret' } }));",
+      'process.exit(1);',
+      '',
+    ].join('\n');
+  }
+  return [
+    "console.error('token=abc123-super-secret');",
+    "console.log(JSON.stringify({ protocol: { workflow_run_id: 'wfrun_fake', scheduler_run_id: 'sched_fake', root_work_node_id: 'work_root_fake', state: 'completed' }, display: { summary: 'Workflow run wfrun_fake root work_root_fake state completed' } }));",
+    '',
+  ].join('\n');
 }
 
 function fakeRiveScript(mode: string): string {

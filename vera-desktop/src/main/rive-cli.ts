@@ -198,14 +198,45 @@ export function redactRiveValue(value: unknown, depth = 0): unknown {
 
 async function resolveRiveBinary(explicit: string | undefined, env: NodeJS.ProcessEnv): Promise<string> {
   const candidate = explicit || env.VERA_RIVE_BIN || env.RIVE_BIN || 'rive';
-  if (candidate.includes('/')) {
+  // Windows paths use backslashes and have no execute bit: check existence instead.
+  const isPath = process.platform === 'win32' ? /[\\/]/.test(candidate) : candidate.includes('/');
+  if (isPath) {
     try {
-      await access(candidate, constants.X_OK);
+      await access(candidate, process.platform === 'win32' ? constants.F_OK : constants.X_OK);
     } catch {
       throw new RiveCliError('rive_not_installed', `Rive binary is not executable: ${candidate}`);
     }
   }
   return candidate;
+}
+
+// cmd.exe meta characters that must be caret-escaped in a batch command line.
+const CMD_META_CHARS = /([()\][%!^"`<>&|;, *?])/g;
+
+function escapeCmdCommand(command: string): string {
+  return command.replace(CMD_META_CHARS, '^$1');
+}
+
+function escapeCmdArgument(arg: string): string {
+  // CommandLineToArgvW rules (https://qntm.org/cmd): backslashes preceding a quote
+  // are doubled and the quote is escaped; trailing backslashes are doubled so they
+  // cannot escape our closing quote.
+  let escaped = arg.replace(/(\\*)"/g, '$1$1\\"');
+  escaped = escaped.replace(/(\\*)$/, '$1$1');
+  return `"${escaped}"`.replace(CMD_META_CHARS, '^$1');
+}
+
+function spawnRiveProcess(bin: string, args: string[], options: Parameters<typeof spawn>[2]): ReturnType<typeof spawn> {
+  // Modern Node refuses to execute .cmd/.bat directly (EINVAL without a shell);
+  // wrap them in cmd.exe with cross-spawn-compatible escaping.
+  if (process.platform === 'win32' && /\.(?:cmd|bat)$/i.test(bin)) {
+    const command = [escapeCmdCommand(bin), ...args.map(escapeCmdArgument)].join(' ');
+    return spawn(process.env.comspec || 'cmd.exe', ['/d', '/s', '/c', `"${command}"`], {
+      ...options,
+      windowsVerbatimArguments: true,
+    });
+  }
+  return spawn(bin, args, options);
 }
 
 function spawnRive(
@@ -221,7 +252,7 @@ function spawnRive(
   return new Promise((resolve, reject) => {
     const [bin, ...args] = command;
     const detached = process.platform !== 'win32';
-    const child = spawn(bin, args, {
+    const child = spawnRiveProcess(bin, args, {
       cwd: options.cwd,
       env: options.env,
       shell: false,
@@ -339,6 +370,20 @@ function spawnRive(
 }
 
 function killRiveChild(child: ReturnType<typeof spawn>, signal: NodeJS.Signals, detached: boolean): void {
+  if (process.platform === 'win32') {
+    if (typeof child.pid === 'number') {
+      try {
+        // Windows has no POSIX signals or process groups: child.kill() only terminates
+        // the direct child, which would orphan grandchildren behind shell wrappers
+        // (e.g. .cmd shims). taskkill /T /F terminates the whole tree instead.
+        spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true })
+          .on('error', () => {});
+        return;
+      } catch {
+        // Fall through to the direct child kill below.
+      }
+    }
+  }
   try {
     if (detached && typeof child.pid === 'number') {
       process.kill(-child.pid, signal);
