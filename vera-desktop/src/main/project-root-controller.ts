@@ -157,10 +157,28 @@ async function writePreferenceFile(file: string, value: ProjectPreferenceFile): 
   const temporaryFile = `${file}.${randomUUID()}.tmp`;
   try {
     await writeFile(temporaryFile, JSON.stringify(value), { encoding: 'utf8', flag: 'wx' });
-    await rename(temporaryFile, file);
+    await renameWithRetry(temporaryFile, file);
   } catch (error) {
     await rm(temporaryFile, { force: true }).catch(() => undefined);
     throw error;
+  }
+}
+
+const RENAME_RETRY_DELAYS_MS = [10, 25, 50, 100, 200];
+
+async function renameWithRetry(source: string, destination: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rename(source, destination);
+      return;
+    } catch (error) {
+      // Windows rejects replacing a freshly written file with EPERM/EACCES/EBUSY
+      // while an antivirus scanner or indexer still holds a handle to it.
+      const code = (error as NodeJS.ErrnoException).code;
+      const transient = code === 'EPERM' || code === 'EACCES' || code === 'EBUSY';
+      if (!transient || attempt >= RENAME_RETRY_DELAYS_MS.length) throw error;
+      await new Promise((resolve) => setTimeout(resolve, RENAME_RETRY_DELAYS_MS[attempt]));
+    }
   }
 }
 
