@@ -71,6 +71,8 @@ const CANDIDATE_ERRORS = [
   'internal_failure',
 ] as const;
 
+const ROUTE_ERRORS = [...CANDIDATE_ERRORS, 'operation_conflict'] as const;
+
 export type WorkHubCoordinationResolveInput = Record<string, never>;
 
 export interface WorkHubCoordinationResolveResult {
@@ -139,6 +141,32 @@ export interface WorkHubCoordinationActInput {
   readonly create?: WorkHubCoordinationCreateContext;
 }
 
+export const WORKHUB_ROUTE_USER_TEXT_MAX_BYTES = 8 * 1024;
+export const WORKHUB_ROUTE_SESSION_NAME_MAX_BYTES = 512;
+
+export interface WorkHubCoordinationRouteInput {
+  readonly userText: string;
+  /** The candidate set the caller displayed. Informational: the verdict is not bound to it. */
+  readonly candidateSetId: string;
+  /** The Session this hub last worked with; a hint for the judge, never an authority. */
+  readonly focusedCandidateRef?: string;
+}
+
+/**
+ * Advisory routing verdict. A candidate is named by its opaque ref so a model
+ * can never name a Session id; the Action Gate still admits every write.
+ */
+export type WorkHubCoordinationRouteTarget =
+  | { readonly kind: 'candidate'; readonly candidateRef: string }
+  | { readonly kind: 'create_new' }
+  | { readonly kind: 'clarify' }
+  | { readonly kind: 'answer_here' };
+
+export interface WorkHubCoordinationRouteResult {
+  readonly candidateSetId: string;
+  readonly target: WorkHubCoordinationRouteTarget;
+}
+
 export type WorkHubCoordinationActResult =
   | { readonly disposition: 'answer_here'; readonly coordinationTurnId: string }
   | { readonly disposition: 'clarify'; readonly coordinationTurnId: string }
@@ -199,6 +227,17 @@ export const WORKHUB_COORDINATION_OPERATION_SPECS = {
     errors: CANDIDATE_ERRORS,
     decodeInput: decodeWorkHubCoordinationCandidatesInput,
     decodeOutput: decodeWorkHubCoordinationCandidatesResult,
+  }),
+  'workhub.coordination.route': defineOperation<
+    WorkHubCoordinationRouteInput,
+    WorkHubCoordinationRouteResult,
+    (typeof ROUTE_ERRORS)[number]
+  >({
+    mode: 'query',
+    availability: 'ready',
+    errors: ROUTE_ERRORS,
+    decodeInput: decodeWorkHubCoordinationRouteInput,
+    decodeOutput: decodeWorkHubCoordinationRouteResult,
   }),
   'workhub.coordination.act': defineOperation<
     WorkHubCoordinationActInput,
@@ -332,6 +371,64 @@ export function decodeWorkHubCoordinationActInput(value: unknown): WorkHubCoordi
     throw invalidProtocolFrame('Unexpected WorkHub action context');
   }
   return base;
+}
+
+export function decodeWorkHubCoordinationRouteInput(value: unknown): WorkHubCoordinationRouteInput {
+  const input = requireShapedRecord(
+    value,
+    'WorkHub Coordination route input',
+    ['userText', 'candidateSetId'],
+    ['focusedCandidateRef'],
+  );
+  const focusedCandidateRef = input.focusedCandidateRef;
+  if (focusedCandidateRef !== undefined && typeof focusedCandidateRef !== 'string') {
+    throw invalidProtocolFrame('Invalid WorkHub focused candidate ref');
+  }
+  return {
+    userText: requireUtf8String(
+      input.userText,
+      'WorkHub Coordination route text',
+      WORKHUB_ROUTE_USER_TEXT_MAX_BYTES,
+    ),
+    candidateSetId: candidateSetId(input.candidateSetId),
+    ...(focusedCandidateRef !== undefined
+      ? { focusedCandidateRef: requireEntityId(focusedCandidateRef, 'WorkHub candidate ref') }
+      : {}),
+  };
+}
+
+export function decodeWorkHubCoordinationRouteResult(
+  value: unknown,
+): WorkHubCoordinationRouteResult {
+  const result = requireExactRecord(value, 'WorkHub Coordination route result', [
+    'candidateSetId',
+    'target',
+  ]);
+  if (!result.target || typeof result.target !== 'object') {
+    throw invalidProtocolFrame('Invalid WorkHub Coordination route target');
+  }
+  const target = result.target as Record<string, unknown>;
+  if (target.kind === 'candidate') {
+    const exact = requireExactRecord(target, 'WorkHub Coordination candidate target', [
+      'kind',
+      'candidateRef',
+    ]);
+    return {
+      candidateSetId: candidateSetId(result.candidateSetId),
+      target: {
+        kind: 'candidate',
+        candidateRef: requireEntityId(exact.candidateRef, 'WorkHub candidate ref'),
+      },
+    };
+  }
+  if (target.kind === 'create_new' || target.kind === 'clarify' || target.kind === 'answer_here') {
+    requireExactRecord(target, 'WorkHub Coordination route target', ['kind']);
+    return {
+      candidateSetId: candidateSetId(result.candidateSetId),
+      target: { kind: target.kind },
+    };
+  }
+  throw invalidProtocolFrame('Invalid WorkHub Coordination route target kind');
 }
 
 export function decodeWorkHubCoordinationActResult(value: unknown): WorkHubCoordinationActResult {

@@ -331,6 +331,7 @@ export const REMOTE_OWNER_OPERATION_GRANTS = Object.freeze([
   'workhub.coordination.candidates',
   'workhub.coordination.record',
   'workhub.coordination.resolve',
+  'workhub.coordination.route',
 ] as const satisfies readonly OperationKey[]);
 
 const REMOTE_OWNER_OPERATION_GRANT_SET = new Set<OperationKey>(REMOTE_OWNER_OPERATION_GRANTS);

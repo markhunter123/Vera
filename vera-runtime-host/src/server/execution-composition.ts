@@ -109,6 +109,7 @@ import {
 import {
   createHostGoalEvaluator,
   createHostDailyReviewModel,
+  createHostWorkHubRouteModel,
   createHostMemoryExtractionModel,
   createHostSessionEffectModel,
 } from './execution-model-authority.js';
@@ -1332,6 +1333,12 @@ export async function createExecutionRuntimeHostComposition(
         return { ...target, permissionMode: 'explore' };
       },
       requestDrain: context.requestDrain,
+      routeModel: createHostWorkHubRouteModel({
+        runtimePolicy: runtimePolicyStores,
+        oauthCredentials,
+        usage: openedUsageStores,
+        requestDrain: context.requestDrain,
+      }),
     });
     scheduledTasks = new HostScheduledTaskCoordinator({
       store: openedScheduledTaskStore,

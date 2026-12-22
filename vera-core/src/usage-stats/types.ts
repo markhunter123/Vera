@@ -30,6 +30,7 @@ export const MODEL_CALL_KINDS = [
   'session_recap',
   'daily_review',
   'memory_extraction',
+  'workhub_routing',
 ] as const;
 export type ModelCallKind = (typeof MODEL_CALL_KINDS)[number];
 

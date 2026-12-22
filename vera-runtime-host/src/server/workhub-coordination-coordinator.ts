@@ -35,7 +35,9 @@ import type {
   OperationOutcome,
   WorkHubCoordinationActInput,
   WorkHubCoordinationAnswerInput,
+  WorkHubCoordinationCandidatesResult,
   WorkHubCoordinationRecordInput,
+  WorkHubCoordinationRouteInput,
 } from '../protocol/index.js';
 import {
   WORKHUB_COORDINATION_SUMMARY_MAX_BYTES,
@@ -45,6 +47,8 @@ import type {
   ConnectionContext,
   WorkHubCoordinationOperationHandlerMap,
 } from './operation-dispatcher.js';
+import type { HostWorkHubRouteModel } from './execution-model-authority.js';
+import { buildWorkHubRoutePrompt, parseWorkHubRouteVerdict } from './workhub-route-model.js';
 import type { RootTurnCoordinator } from './root-turn-coordinator.js';
 import { SessionAdmissionGate } from './session-admission-gate.js';
 import { SessionOperationFailure } from './session-catalog-coordinator.js';
@@ -104,6 +108,8 @@ export interface HostWorkHubCoordinationCoordinatorOptions {
   readonly sessionActions: Pick<WorkHubActionGateEffects, 'assign'>;
   readonly resolveCreateTarget: () => Promise<CoordinationCreateTarget>;
   readonly requestDrain: () => void;
+  /** Advisory routing judge. Without one, routing stays with the deterministic client policy. */
+  readonly routeModel?: Pick<HostWorkHubRouteModel, 'judge'>;
 }
 
 /** Resolves the one durable Coordination Session owned by this Runtime Host. */
@@ -113,6 +119,7 @@ export class HostWorkHubCoordinationCoordinator {
     'workhub.coordination.answer': (input, context) => this.#answer(input, context),
     'workhub.coordination.record': (input) => this.#record(input),
     'workhub.coordination.candidates': () => this.#candidates(),
+    'workhub.coordination.route': (input) => this.#route(input),
     'workhub.coordination.act': (input, context) => this.#act(input, context),
   };
 
@@ -124,9 +131,11 @@ export class HostWorkHubCoordinationCoordinator {
   readonly #resolveCreateTarget: () => Promise<CoordinationCreateTarget>;
   readonly #requestDrain: () => void;
   readonly #actionGate: WorkHubCoordinationActionGate;
+  readonly #routeModel: Pick<HostWorkHubRouteModel, 'judge'> | undefined;
 
   constructor(options: HostWorkHubCoordinationCoordinatorOptions) {
     this.#coordinationCwd = join(options.stateRoot, COORDINATION_CWD_DIRECTORY);
+    this.#routeModel = options.routeModel;
     this.#stores = options.stores;
     this.#admission = options.admission;
     this.#continuity = options.continuity;
@@ -168,6 +177,64 @@ export class HostWorkHubCoordinationCoordinator {
         },
       };
     }
+  }
+
+  /**
+   * Asks the model for an advisory destination for one user message. The model
+   * sees only short candidate labels; a failed call or an unusable verdict is
+   * reported instead of guessed, and every resulting write still passes
+   * through the Action Gate.
+   *
+   * The verdict is deliberately not bound to the caller's candidate set. That
+   * set's id changes whenever any Session changes state, so a Session that
+   * starts or finishes work during the model call would otherwise turn a good
+   * verdict into a conflict. The result carries the id of the set actually
+   * used, and the Action Gate re-validates the candidate at write time.
+   */
+  async #route(
+    input: WorkHubCoordinationRouteInput,
+  ): Promise<OperationOutcome<'workhub.coordination.route'>> {
+    if (!input.userText.trim()) {
+      return routeFailure('operation_conflict', 'WorkHub route text is empty');
+    }
+    let candidates: WorkHubCoordinationCandidatesResult;
+    try {
+      candidates = await this.#actionGate.candidates();
+    } catch {
+      return routeFailure('persistence_failed', 'WorkHub Session candidates are unavailable');
+    }
+    // A focus that is no longer in the set is only a lost hint, not an error.
+    const focusedCandidateRef = candidates.candidates.some(
+      (candidate) => candidate.candidateRef === input.focusedCandidateRef,
+    )
+      ? input.focusedCandidateRef
+      : undefined;
+    if (!this.#routeModel) {
+      return routeFailure('operation_unavailable', 'WorkHub routing model is unavailable');
+    }
+    const { prompt, refByLabel } = buildWorkHubRoutePrompt({
+      userText: input.userText,
+      candidates,
+      ...(focusedCandidateRef !== undefined ? { focusedCandidateRef } : {}),
+    });
+    const judged = await this.#routeModel.judge({
+      prompt,
+      abortSignal: new AbortController().signal,
+    });
+    if (!judged.ok) {
+      return routeFailure('operation_unavailable', 'WorkHub routing model is unavailable');
+    }
+    const target = parseWorkHubRouteVerdict(judged.text, refByLabel);
+    if (!target) {
+      return routeFailure(
+        'operation_unavailable',
+        'WorkHub routing model returned an unusable verdict',
+      );
+    }
+    return {
+      ok: true,
+      result: { candidateSetId: candidates.candidateSetId, target },
+    };
   }
 
   async #act(
@@ -589,6 +656,16 @@ function turnIdentityConflict() {
 
 function operationUnavailable(message: string) {
   return { ok: false, error: { code: 'operation_unavailable', message } } as const;
+}
+
+function routeFailure(
+  code: Extract<
+    OperationOutcome<'workhub.coordination.route'>,
+    { readonly ok: false }
+  >['error']['code'],
+  message: string,
+): OperationOutcome<'workhub.coordination.route'> {
+  return { ok: false, error: { code, message } };
 }
 
 function turnFailure<K extends 'workhub.coordination.answer' | 'workhub.coordination.record'>(

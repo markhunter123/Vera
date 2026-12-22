@@ -1603,6 +1603,8 @@ function AppShellContent({
           window.vera.workHub.record(workHubCoordinationSessionId!, input),
         candidates: () =>
           window.vera.workHub.candidates(workHubCoordinationSessionId!),
+        route: (input) =>
+          window.vera.workHub.route(workHubCoordinationSessionId!, input),
         act: (input) =>
           window.vera.workHub.act(workHubCoordinationSessionId!, input),
       }),

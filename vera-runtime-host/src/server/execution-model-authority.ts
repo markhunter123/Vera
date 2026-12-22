@@ -52,6 +52,11 @@ import {
   ProviderPrefixModelCallUnavailableError,
 } from '@vera/runtime/tool-free-model-call';
 import { modelUsesAnthropicMessages } from '@vera/runtime/model-runtime';
+import {
+  WORKHUB_ROUTE_MODEL_MAX_OUTPUT_TOKENS,
+  WORKHUB_ROUTE_MODEL_SYSTEM_PROMPT,
+  WORKHUB_ROUTE_MODEL_TIMEOUT_MS,
+} from './workhub-route-model.js';
 import { type BackendFactoryContext } from '@vera/runtime/session-manager';
 import { type GoalEvaluatorResource } from '@vera/runtime/goal-evaluator';
 import { type ModelMessage } from '@vera/runtime/model-protocol';
@@ -139,6 +144,21 @@ export interface HostDailyReviewModel {
     readonly prompt: string;
     readonly abortSignal: AbortSignal;
   }): Promise<HostDailyReviewModelResult>;
+}
+
+export type HostWorkHubRouteModelResult =
+  | { readonly ok: true; readonly text: string }
+  | {
+      readonly ok: false;
+      readonly errorClass: HostAuxiliaryModelFailureClass;
+    };
+
+/** A routing judge only suggests a destination; it never authorizes a write. */
+export interface HostWorkHubRouteModel {
+  judge(input: {
+    readonly prompt: string;
+    readonly abortSignal: AbortSignal;
+  }): Promise<HostWorkHubRouteModelResult>;
 }
 
 export interface HostMemoryExtractionModel {
@@ -752,13 +772,60 @@ async function resolveDailyReviewHeader(
     };
   }
   const catalog = await runtimePolicy.connectionCatalog.getSnapshot();
+  return canonicalDefaultHeader(catalog, 'Daily Review');
+}
+
+/** Creates a tool-free WorkHub routing judge on the canonical Host model authority. */
+export function createHostWorkHubRouteModel(
+  input: HostSessionEffectModelInput,
+): HostWorkHubRouteModel {
+  const authority = createAuxiliaryModelCallAuthority(input);
+  return Object.freeze({
+    judge: async ({ prompt, abortSignal }: Parameters<HostWorkHubRouteModel['judge']>[0]) => {
+      const effectiveAbortSignal = AbortSignal.any([
+        abortSignal,
+        AbortSignal.timeout(WORKHUB_ROUTE_MODEL_TIMEOUT_MS),
+      ]);
+      try {
+        const header = await readAuxiliaryPreflight(authority, effectiveAbortSignal, async () => {
+          const catalog = await authority.runtimePolicy.connectionCatalog.getSnapshot();
+          return canonicalDefaultHeader(catalog, 'WorkHub routing');
+        });
+        const result = await runHostAuxiliaryModelCall(authority, {
+          transportContextId: 'workhub-routing',
+          header,
+          callKind: 'workhub_routing',
+          callId: `workhub_routing_${authority.newId()}`,
+          abortSignal: effectiveAbortSignal,
+          buildRequest: () => ({
+            system: WORKHUB_ROUTE_MODEL_SYSTEM_PROMPT,
+            prompt,
+            maxOutputTokens: WORKHUB_ROUTE_MODEL_MAX_OUTPUT_TOKENS,
+            maxRetries: 0,
+          }),
+        });
+        return { ok: true as const, text: result.text };
+      } catch (error) {
+        return {
+          ok: false as const,
+          errorClass: auxiliaryModelErrorClass(error, effectiveAbortSignal),
+        };
+      }
+    },
+  });
+}
+
+function canonicalDefaultHeader(
+  catalog: Awaited<ReturnType<RuntimePolicyStoresWriter['connectionCatalog']['getSnapshot']>>,
+  feature: string,
+): Pick<SessionHeader, 'llmConnectionSlug' | 'model' | 'thinkingLevel'> {
   const target = catalog.defaultTarget;
   const connection = target
     ? catalog.connections.find((candidate) => candidate.connectionId === target.connectionId)
     : undefined;
   if (!target || !connection) {
     throw new AuxiliaryModelCallConfigurationError(
-      'Daily Review has no canonical default model target',
+      `${feature} has no canonical default model target`,
     );
   }
   return {

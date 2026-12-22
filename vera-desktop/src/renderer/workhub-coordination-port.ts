@@ -33,6 +33,7 @@ import type {
   WorkHubCoordinationActInput,
   WorkHubCoordinationActResult,
   WorkHubCoordinationCandidatesResult,
+  WorkHubCoordinationRouteInput,
   OperationOutcome,
   OperationError,
 } from '@vera/runtime-host/protocol';
@@ -61,6 +62,9 @@ export function createDesktopWorkHubCoordinationPort(deps: {
     assistantText: string;
   }): Promise<{ turnId: string }>;
   candidates(): Promise<WorkHubCoordinationCandidatesResult>;
+  route?(
+    input: WorkHubCoordinationRouteInput,
+  ): Promise<OperationOutcome<'workhub.coordination.route'>>;
   act(
     input: Omit<WorkHubCoordinationActInput, 'create'>,
   ): Promise<OperationOutcome<'workhub.coordination.act'>>;
@@ -69,6 +73,7 @@ export function createDesktopWorkHubCoordinationPort(deps: {
     answer: deps.answer,
     record: deps.record,
     candidates: deps.candidates,
+    ...(deps.route ? { route: deps.route } : {}),
     async act(input) {
       const outcome = await deps.act(input);
       if (!outcome.ok) {

@@ -28,6 +28,8 @@ import {
   decodeWorkHubCoordinationRecordInput,
   decodeWorkHubCoordinationResolveInput,
   decodeWorkHubCoordinationResolveResult,
+  decodeWorkHubCoordinationRouteInput,
+  decodeWorkHubCoordinationRouteResult,
   HOST_OPERATION_SPECS,
   REMOTE_OWNER_OPERATION_GRANTS,
   RUNTIME_HOST_COMPATIBILITY_EPOCH,
@@ -248,4 +250,59 @@ test('WorkHub Coordination action results preserve the admitted disposition', ()
       }),
     (error) => error instanceof RuntimeHostProtocolError,
   );
+});
+
+test('WorkHub Coordination routing is a read-only advisory operation', () => {
+  const candidateSetId = `sha256:${'a'.repeat(64)}`;
+  assert.equal(HOST_OPERATION_SPECS['workhub.coordination.route'].mode, 'query');
+  assert.equal(REMOTE_OWNER_OPERATION_GRANTS.includes('workhub.coordination.route'), true);
+  assert.deepEqual(
+    decodeWorkHubCoordinationRouteInput({
+      userText: '库存周转为什么变慢了',
+      candidateSetId,
+      focusedCandidateRef: 'whc_focus',
+    }),
+    { userText: '库存周转为什么变慢了', candidateSetId, focusedCandidateRef: 'whc_focus' },
+  );
+  assert.deepEqual(decodeWorkHubCoordinationRouteInput({ userText: '继续', candidateSetId }), {
+    userText: '继续',
+    candidateSetId,
+  });
+  for (const target of [
+    { kind: 'candidate', candidateRef: 'whc_aaa' },
+    { kind: 'create_new' },
+    { kind: 'clarify' },
+    { kind: 'answer_here' },
+  ]) {
+    assert.deepEqual(
+      decodeWorkHubCoordinationRouteResult({ candidateSetId, target }),
+      { candidateSetId, target },
+      `expected ${target.kind} to round-trip`,
+    );
+  }
+  for (const [decode, invalid] of [
+    [decodeWorkHubCoordinationRouteInput, { userText: '继续', candidateSetId: 'stale' }],
+    [decodeWorkHubCoordinationRouteInput, { userText: '继续' }],
+    [
+      decodeWorkHubCoordinationRouteInput,
+      { userText: '继续', candidateSetId, focusedCandidateRef: 7 },
+    ],
+    [
+      decodeWorkHubCoordinationRouteResult,
+      { candidateSetId, target: { kind: 'delegate_existing', sessionId: 'session-a' } },
+    ],
+    [decodeWorkHubCoordinationRouteResult, { candidateSetId, target: { kind: 'candidate' } }],
+    [
+      decodeWorkHubCoordinationRouteResult,
+      {
+        candidateSetId,
+        target: { kind: 'candidate', candidateRef: 'whc_aaa', sessionId: 'session-a' },
+      },
+    ],
+  ] as const) {
+    assert.throws(
+      () => (decode as (value: unknown) => unknown)(invalid),
+      (error) => error instanceof RuntimeHostProtocolError,
+    );
+  }
 });

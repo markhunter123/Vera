@@ -1662,6 +1662,19 @@ const veraBridge = {
         })),
       };
     },
+    /** Ask the Host's model for an advisory destination. A failure is an outcome, not a rejection. */
+    async route(
+      coordinationSessionId: string,
+      input: OperationInput<'workhub.coordination.route'>,
+    ): Promise<OperationOutcome<'workhub.coordination.route'>> {
+      const scope = await resolveDesktopWorkHubCoordinationCreateScope(
+        coordinationSessionId,
+        runtimeHostSessionRef,
+      );
+      return ipcRenderer.invoke('workhub:route', scope, input) as Promise<
+        OperationOutcome<'workhub.coordination.route'>
+      >;
+    },
     async act(
       coordinationSessionId: string,
       input: Omit<OperationInput<'workhub.coordination.act'>, 'create'>,

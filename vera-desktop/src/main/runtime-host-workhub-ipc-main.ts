@@ -19,6 +19,7 @@
 
 import type {
   OperationError,
+  OperationInput,
   OperationOutcome,
   WorkHubCoordinationActInput,
   WorkHubCoordinationActResult,
@@ -35,6 +36,7 @@ type RuntimeHostWorkHubClient = Pick<
   | 'listWorkHubCoordinationCandidates'
   | 'recordWorkHubCoordination'
   | 'resolveWorkHubCoordinationSession'
+  | 'routeWorkHubCoordination'
 >;
 
 type RendererWorkHubActionInput = Omit<WorkHubCoordinationActInput, 'create'>;
@@ -60,6 +62,24 @@ export function registerRuntimeHostWorkHubIpc(
     client.recordWorkHubCoordination(input),
   );
   ipcMain.handle('workhub:candidates', () => client.listWorkHubCoordinationCandidates());
+  // Routing is advisory, so a failed or unusable model verdict is returned as an
+  // outcome; the renderer then keeps its deterministic routing decision.
+  ipcMain.handle('workhub:route', async (_event, rawInput) => {
+    try {
+      // The Host client unwraps a successful operation, so the outcome envelope
+      // is rebuilt here: the renderer reads `ok` to tell a verdict from a failure.
+      const result = await client.routeWorkHubCoordination(
+        rawInput as OperationInput<'workhub.coordination.route'>,
+      );
+      return { ok: true, result } satisfies OperationOutcome<'workhub.coordination.route'>;
+    } catch (error) {
+      if (!(error instanceof RuntimeHostOperationError)) throw error;
+      return {
+        ok: false,
+        error: workHubRouteError(error),
+      } satisfies OperationOutcome<'workhub.coordination.route'>;
+    }
+  });
   ipcMain.handle('workhub:act', async (_event, rawInput: RendererWorkHubActionInput) => {
     try {
       const proposal = rawInput?.proposal;
@@ -98,6 +118,22 @@ export function registerRuntimeHostWorkHubIpc(
       } satisfies OperationOutcome<'workhub.coordination.act'>;
     }
   });
+}
+
+function workHubRouteError(
+  error: RuntimeHostOperationError,
+): OperationError<'workhub.coordination.route'> {
+  switch (error.code) {
+    case 'host_not_ready':
+    case 'host_draining':
+    case 'operation_unavailable':
+    case 'operation_conflict':
+    case 'persistence_failed':
+    case 'internal_failure':
+      return { code: error.code, message: error.message };
+    default:
+      return { code: 'internal_failure', message: 'WorkHub routing failed' };
+  }
 }
 
 function workHubActError(

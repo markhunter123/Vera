@@ -378,6 +378,7 @@ const ZH_CALL_KIND: CallKindCopy = {
   session_title: '生成任务标题',
   session_recap: '任务回顾',
   daily_review: '每日回顾',
+  workhub_routing: 'WorkHub 路由判断',
 };
 
 const EN_CALL_KIND: CallKindCopy = {
@@ -388,6 +389,7 @@ const EN_CALL_KIND: CallKindCopy = {
   session_title: 'Task title',
   session_recap: 'Task recap',
   daily_review: 'Daily review',
+  workhub_routing: 'WorkHub routing',
 };
 
 const ZH_PERMISSION_DECISION: Record<string, string> = { allow: '已允许', deny: '已拒绝' };

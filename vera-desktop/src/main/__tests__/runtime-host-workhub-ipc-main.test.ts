@@ -170,3 +170,52 @@ test('serializes typed WorkHub action failures across Electron IPC', async () =>
     },
   );
 });
+
+test('returns a routing verdict, and an unusable one, without rejecting', async () => {
+  const handlers = new Map<string, (...args: unknown[]) => unknown>();
+  const routed: unknown[] = [];
+  let failWith: RuntimeHostOperationError | undefined;
+  const candidateSetId = `sha256:${'c'.repeat(64)}`;
+  const client = {
+    routeWorkHubCoordination: async (input: unknown) => {
+      routed.push(input);
+      if (failWith) throw failWith;
+      // The real Host client returns the bare result of a successful operation;
+      // the `ok` envelope is this layer's job, and the renderer depends on it.
+      return { candidateSetId, target: { kind: 'create_new' as const } };
+    },
+  };
+  registerRuntimeHostWorkHubIpc(
+    client as never,
+    {
+      handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
+        handlers.set(channel, handler);
+      },
+    } as never,
+    {
+      resolveCreateProject: async () => ({ kind: 'host_path', path: '/tmp/workhub-project' }),
+      emitSessionsChanged: () => undefined,
+    },
+  );
+  const handler = handlers.get('workhub:route');
+  assert.ok(handler);
+  const input = { userText: '查一下研发部门的加班时长', candidateSetId };
+
+  assert.deepEqual(await handler({}, input), {
+    ok: true,
+    result: { candidateSetId, target: { kind: 'create_new' } },
+  });
+  assert.deepEqual(routed, [input]);
+
+  // A drained Host or a failed model call keeps the renderer on its own routing
+  // decision instead of surfacing an error to the person typing.
+  failWith = new RuntimeHostOperationError(
+    'workhub.coordination.route',
+    'host_draining',
+    'Runtime Host is draining',
+  );
+  assert.deepEqual(await handler({}, input), {
+    ok: false,
+    error: { code: 'host_draining', message: 'Runtime Host is draining' },
+  });
+});

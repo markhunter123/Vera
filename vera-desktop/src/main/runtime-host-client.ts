@@ -838,6 +838,12 @@ export class DesktopRuntimeHostClient {
     return this.request("workhub.coordination.candidates", {});
   }
 
+  routeWorkHubCoordination(
+    input: OperationInput<"workhub.coordination.route">,
+  ): Promise<OperationOutput<"workhub.coordination.route">> {
+    return this.request("workhub.coordination.route", input);
+  }
+
   actWorkHubCoordination(
     input: OperationInput<"workhub.coordination.act">,
   ): Promise<OperationOutput<"workhub.coordination.act">> {

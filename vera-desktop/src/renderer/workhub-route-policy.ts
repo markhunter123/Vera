@@ -27,7 +27,9 @@ export type WorkHubRouteEvidence =
   | 'exact_session_name'
   | 'route_correction'
   | 'core_entity'
-  | 'recent_focus';
+  | 'recent_focus'
+  /** Chosen by the Host's routing model; this policy never emits it itself. */
+  | 'model';
 
 export type WorkHubRouteDecision =
   | {
@@ -52,6 +54,8 @@ export interface WorkHubRoutePolicy {
     explicitTarget?: WorkHubSessionTarget;
   }): WorkHubRouteDecision;
   initializeFocus(targets: readonly WorkHubSessionTarget[]): void;
+  /** The Session this hub most recently worked with, if the policy tracks one. */
+  currentFocus?(): WorkHubSessionTarget | undefined;
   newVisit(): WorkHubRoutePolicy;
   rememberTarget(target: WorkHubSessionTarget): void;
   reserveSubmissionOrder(): number;
@@ -281,6 +285,9 @@ function createWorkHubRoutePolicyVisit(
     },
     newVisit() {
       return createWorkHubRoutePolicyVisit(correctionMemory);
+    },
+    currentFocus() {
+      return currentFocus;
     },
     rememberTarget(target) {
       if (currentFocus?.sessionId === target.sessionId) return;

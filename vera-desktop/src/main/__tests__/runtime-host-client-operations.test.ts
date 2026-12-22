@@ -1011,3 +1011,29 @@ function session(
     ...overrides,
   };
 }
+
+test('routes a WorkHub message through the advisory Host operation', async () => {
+  const candidateSetId = `sha256:${'c'.repeat(64)}`;
+  const { client, requests } = clientWithResponses([
+    { candidateSetId, target: { kind: 'candidate', candidateRef: 'whc_aaa' } },
+  ]);
+
+  assert.deepEqual(
+    await client.routeWorkHubCoordination({
+      userText: '应收账款有哪些客户拖着没付',
+      candidateSetId,
+      focusedCandidateRef: 'whc_bbb',
+    }),
+    { candidateSetId, target: { kind: 'candidate', candidateRef: 'whc_aaa' } },
+  );
+  assert.deepEqual(requests, [
+    {
+      operation: 'workhub.coordination.route',
+      input: {
+        userText: '应收账款有哪些客户拖着没付',
+        candidateSetId,
+        focusedCandidateRef: 'whc_bbb',
+      },
+    },
+  ]);
+});

@@ -877,6 +877,11 @@ export interface VeraBridge {
     candidates(
       coordinationSessionId: string,
     ): Promise<OperationOutput<'workhub.coordination.candidates'>>;
+    /** Ask the Host's model for an advisory destination. A failure is an outcome, not a rejection. */
+    route(
+      coordinationSessionId: string,
+      input: OperationInput<'workhub.coordination.route'>,
+    ): Promise<OperationOutcome<'workhub.coordination.route'>>;
     /** Submit a typed proposal; trusted creation context is added outside the renderer. */
     act(
       coordinationSessionId: string,

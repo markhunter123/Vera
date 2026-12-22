@@ -32,7 +32,10 @@ import type {
   WorkHubCoordinationActInput,
   WorkHubCoordinationActResult,
   WorkHubCoordinationCandidatesResult,
+  WorkHubCoordinationRouteInput,
+  OperationOutcome,
 } from '@vera/runtime-host/protocol';
+import type { WorkHubRouteDecision } from './workhub-route-policy.js';
 
 export interface WorkHubSessionTarget {
   sessionId: string;
@@ -208,7 +211,101 @@ export interface WorkHubCoordinationPort {
     assistantText: string;
   }): Promise<{ turnId: string }>;
   candidates(): Promise<WorkHubCoordinationCandidatesResult>;
+  /**
+   * Asks the Host's model where one message should go. The verdict is advisory:
+   * an `ok: false` outcome keeps the deterministic routing decision.
+   */
+  route?(
+    input: WorkHubCoordinationRouteInput,
+  ): Promise<OperationOutcome<'workhub.coordination.route'>>;
   act(input: Omit<WorkHubCoordinationActInput, 'create'>): Promise<WorkHubCoordinationActResult>;
+}
+
+const MODEL_CLARIFICATION_OPTION_LIMIT = 5;
+
+/**
+ * Lets the Host's routing model refine a deterministic decision. The model adds
+ * meaning-based matching where the policy only matches words, so it is skipped
+ * for decisions that need no interpretation (a named Session, a follow-up to the
+ * last one, a correction) and whenever it cannot return a usable verdict.
+ */
+export async function modelRouteDecision(input: {
+  policyDecision: WorkHubRouteDecision;
+  userText: string;
+  /** Routable Sessions in their catalog order; clarification options come from here. */
+  sessions: readonly WorkHubSessionFacts[];
+  candidateSet: WorkHubCoordinationCandidatesResult;
+  focusedTarget?: WorkHubSessionTarget;
+  route(
+    input: WorkHubCoordinationRouteInput,
+  ): Promise<OperationOutcome<'workhub.coordination.route'>>;
+  /** Reads the candidate set again when it changed while the model was deciding. */
+  refetch?(): Promise<WorkHubCoordinationCandidatesResult>;
+}): Promise<{ decision: WorkHubRouteDecision; byModel: boolean }> {
+  const { policyDecision } = input;
+  // A Session the user chose themselves is final: no verdict may override it.
+  const needsNoInterpretation =
+    policyDecision.kind === 'target' &&
+    (policyDecision.correctedFrom !== undefined ||
+      policyDecision.evidence === 'explicit_target' ||
+      policyDecision.evidence === 'exact_session_name' ||
+      policyDecision.evidence === 'recent_focus');
+  const isCorrection = policyDecision.kind === 'clarification' && policyDecision.correctedFrom;
+  if (needsNoInterpretation || isCorrection || input.candidateSet.candidates.length === 0) {
+    return { decision: policyDecision, byModel: false };
+  }
+  const focused = input.focusedTarget
+    ? input.candidateSet.candidates.find(
+        (candidate) => candidate.sessionId === input.focusedTarget?.sessionId,
+      )
+    : undefined;
+  let outcome: OperationOutcome<'workhub.coordination.route'>;
+  try {
+    outcome = await input.route({
+      userText: input.userText,
+      candidateSetId: input.candidateSet.candidateSetId,
+      ...(focused ? { focusedCandidateRef: focused.candidateRef } : {}),
+    });
+  } catch {
+    return { decision: policyDecision, byModel: false };
+  }
+  if (!outcome.ok) {
+    return { decision: policyDecision, byModel: false };
+  }
+  const { target } = outcome.result;
+  if (target.kind === 'candidate') {
+    // A candidate ref is opaque and belongs to the set the Host judged against.
+    // Any Session starting or finishing work changes that set's id, so when it
+    // moved during the model call the ref is resolved against a fresh read.
+    const judged =
+      outcome.result.candidateSetId === input.candidateSet.candidateSetId || !input.refetch
+        ? input.candidateSet
+        : await input.refetch().catch(() => undefined);
+    const candidate = judged?.candidates.find(
+      (entry) => entry.candidateRef === target.candidateRef,
+    );
+    const session = candidate
+      ? input.sessions.find((entry) => entry.target.sessionId === candidate.sessionId)
+      : undefined;
+    // The Host issues refs for the admitted candidate set only; an unknown ref
+    // is never turned into a target here.
+    return session
+      ? { decision: { kind: 'target', target: session.target, evidence: 'model' }, byModel: true }
+      : { decision: policyDecision, byModel: false };
+  }
+  if (target.kind === 'create_new') {
+    return { decision: { kind: 'new_session' }, byModel: true };
+  }
+  if (target.kind === 'answer_here') {
+    return { decision: { kind: 'discussion' }, byModel: true };
+  }
+  const options =
+    policyDecision.kind === 'clarification'
+      ? policyDecision.options
+      : [...input.sessions]
+          .sort((left, right) => right.updatedAt - left.updatedAt)
+          .slice(0, MODEL_CLARIFICATION_OPTION_LIMIT);
+  return { decision: { kind: 'clarification', options }, byModel: true };
 }
 
 export class WorkHubSessionSubmitError extends Error {
@@ -711,7 +808,7 @@ function createWorkHubControllerImplementation(deps: {
       const routingEvidence = input.explicitTarget
         ? []
         : await deps.sessions.routingEvidence(routable.map((session) => session.target));
-      const decision = submissionPolicy.resolve({
+      const policyDecision = submissionPolicy.resolve({
         text: input.text,
         sessions: routable,
         originPromptBySessionId: new Map(
@@ -719,6 +816,19 @@ function createWorkHubControllerImplementation(deps: {
         ),
         ...(input.explicitTarget ? { explicitTarget: input.explicitTarget } : {}),
       });
+      // The model only advises. Its verdict is checked against the Host-issued
+      // candidate set above and every write still passes the Action Gate.
+      const { decision } = candidateSet && coordination.route
+        ? await modelRouteDecision({
+            policyDecision,
+            userText: input.text,
+            sessions: routable,
+            candidateSet,
+            focusedTarget: submissionPolicy.currentFocus?.(),
+            route: (routeInput) => coordination.route!(routeInput),
+            refetch: () => coordination.candidates(),
+          })
+        : { decision: policyDecision };
       if (decision.kind === 'clarification') {
         if (deps.coordination && decision.correctedFrom) {
           throw new Error(
@@ -822,20 +932,39 @@ function createWorkHubControllerImplementation(deps: {
         };
       }
       if (candidateSet) {
-        const candidate = candidateBySessionId.get(target.sessionId);
-        if (!candidate) {
-          throw new Error('WorkHub target Session is unavailable');
-        }
-        const action: WorkHubCoordinationActInput = {
-          actionId: input.requestId,
-          userText: input.text,
-          candidateSetId: candidateSet.candidateSetId,
-          proposal: {
-            disposition: 'delegate_existing',
-            candidateRef: candidate.candidateRef,
-          },
+        // The candidate set id changes whenever any Session starts or finishes
+        // work, and deciding a route can take about a second. The set is read
+        // again right before the write so the Action Gate sees the current one,
+        // and the write is retried once if the set moves again in between.
+        const admitDelegation = async (attempt: number): Promise<WorkHubCoordinationActResult> => {
+          const current = await coordination.candidates();
+          const candidate = current.candidates.find(
+            (entry) => entry.sessionId === target.sessionId,
+          );
+          if (!candidate) {
+            throw new Error('WorkHub target Session is unavailable');
+          }
+          const action: WorkHubCoordinationActInput = {
+            actionId: input.requestId,
+            userText: input.text,
+            candidateSetId: current.candidateSetId,
+            proposal: {
+              disposition: 'delegate_existing',
+              candidateRef: candidate.candidateRef,
+            },
+          };
+          try {
+            return await coordination.act(action);
+          } catch (error) {
+            const stale =
+              attempt === 0 &&
+              error instanceof Error &&
+              (error as { code?: unknown }).code === 'operation_conflict';
+            if (!stale) throw error;
+            return admitDelegation(1);
+          }
         };
-        const admitted = await coordination.act(action);
+        const admitted = await admitDelegation(0);
         if (admitted.disposition !== 'delegate_existing') {
           throw new Error('WorkHub Action Gate returned an unexpected disposition');
         }

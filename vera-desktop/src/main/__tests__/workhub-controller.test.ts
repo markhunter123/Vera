@@ -28,6 +28,7 @@ import {
   type WorkHubSessionFacts,
   type WorkHubSessionPort,
 } from '../../renderer/workhub-controller.js';
+import type { WorkHubCoordinationCandidatesResult } from '@vera/runtime-host/protocol';
 
 const appShellUrl = [
   new URL('../../renderer/app-shell.tsx', import.meta.url),
@@ -3023,4 +3024,330 @@ test('subscribe exposes Session invalidations without inventing WorkHub state', 
 
   assert.equal(invalidations, 1);
   assert.equal(unsubscribed, true);
+});
+
+function modelRoutingHarness(
+  verdict:
+    | { kind: 'candidate'; candidateRef: string }
+    | { kind: 'create_new' }
+    | { kind: 'clarify' }
+    | { kind: 'answer_here' }
+    | { kind: 'failed' },
+) {
+  const candidateSetId = `sha256:${'c'.repeat(64)}`;
+  const sessions = port([
+    session('receivables', { sessionName: '经销商回款逾期预警', updatedAt: 3 }),
+    session('inventory', { sessionName: '库存周转异常归因', updatedAt: 2 }),
+  ]);
+  sessions.create = async () => {
+    throw new Error('the Runtime Host creates the Session for a model verdict');
+  };
+  sessions.submit = async () => {
+    throw new Error('renderer direct submit must not be used');
+  };
+  const routed: unknown[] = [];
+  const actions: unknown[] = [];
+  const controller = createGatedWorkHubController({
+    sessions,
+    coordination: {
+      open: async () => ({ close: async () => undefined }),
+      answer: async (input) => ({ turnId: input.turnId }),
+      record: async (input) => ({ turnId: input.turnId }),
+      candidates: async () => ({
+        candidateSetId,
+        candidates: [
+          ['whc_receivables', 'receivables', '经销商回款逾期预警'],
+          ['whc_inventory', 'inventory', '库存周转异常归因'],
+        ].map(([candidateRef, sessionId, sessionName]) => ({
+          candidateRef: candidateRef!,
+          sessionId: sessionId!,
+          sessionName: sessionName!,
+          workspace: {
+            target: { kind: 'host_path' as const, path: '/workspace/analysis' },
+            hostCwd: '/workspace/analysis',
+          },
+          state: 'active' as const,
+          updatedAt: 1,
+        })),
+      }),
+      route: async (input) => {
+        routed.push(input);
+        return verdict.kind === 'failed'
+          ? { ok: false, error: { code: 'operation_unavailable', message: 'unavailable' } }
+          : {
+              ok: true,
+              result: {
+                candidateSetId,
+                target:
+                  verdict.kind === 'candidate'
+                    ? { kind: 'candidate', candidateRef: verdict.candidateRef }
+                    : { kind: verdict.kind },
+              },
+            };
+      },
+      act: async (input) => {
+        actions.push(input);
+        return input.proposal.disposition === 'create_new'
+          ? { disposition: 'create_new', targetSessionId: 'created', targetTurnId: 'created-turn' }
+          : {
+              disposition: 'delegate_existing',
+              // The Host resolves the opaque ref back to its own Session id.
+              targetSessionId:
+                input.proposal.disposition === 'delegate_existing' &&
+                input.proposal.candidateRef === 'whc_inventory'
+                  ? 'inventory'
+                  : 'receivables',
+              targetTurnId: 'target-turn',
+            };
+      },
+    },
+  });
+  return { controller, routed, actions, candidateSetId };
+}
+
+test('production submission follows a model verdict when word matching cannot resolve the target', async () => {
+  // No word in this message appears in either Session name.
+  const { controller, routed, actions, candidateSetId } = modelRoutingHarness({
+    kind: 'candidate',
+    candidateRef: 'whc_receivables',
+  });
+
+  const result = await controller.submit({
+    requestId: 'model-delegate',
+    text: '应收账款有哪些客户拖着没付',
+  });
+
+  assert.equal(result.kind, 'submitted');
+  assert.deepEqual(
+    result.kind === 'submitted'
+      ? { target: result.target, turnId: result.turnId, evidence: result.evidence }
+      : result,
+    { target: { sessionId: 'receivables' }, turnId: 'target-turn', evidence: 'model' },
+  );
+  // The Session this hub last worked with travels as a hint, never as the answer.
+  assert.deepEqual(routed, [
+    {
+      userText: '应收账款有哪些客户拖着没付',
+      candidateSetId,
+      focusedCandidateRef: 'whc_receivables',
+    },
+  ]);
+  // The write still goes through the Action Gate with the opaque candidate ref.
+  assert.deepEqual(actions, [{
+    actionId: 'model-delegate',
+    userText: '应收账款有哪些客户拖着没付',
+    candidateSetId,
+    proposal: { disposition: 'delegate_existing', candidateRef: 'whc_receivables' },
+  }]);
+});
+
+test('a model verdict can create a new Session or keep the message in WorkHub', async () => {
+  const created = modelRoutingHarness({ kind: 'create_new' });
+  const createdResult = await created.controller.submit({
+    requestId: 'model-create',
+    text: '查一下研发部门的加班时长',
+  });
+  assert.equal(createdResult.kind, 'submitted');
+  assert.equal(createdResult.kind === 'submitted' ? createdResult.evidence : undefined, 'new_session');
+  assert.deepEqual(created.actions.map((action) => (action as { proposal: unknown }).proposal), [
+    { disposition: 'create_new', title: '查一下研发部门的加班时长' },
+  ]);
+
+  const answered = modelRoutingHarness({ kind: 'answer_here' });
+  const answeredResult = await answered.controller.submit({
+    requestId: 'model-answer',
+    text: '库存周转率一般多少算健康',
+  });
+  assert.equal(answeredResult.kind, 'discussion');
+});
+
+test('production submission keeps the deterministic decision when the routing model is unavailable', async () => {
+  const { controller, routed, actions } = modelRoutingHarness({ kind: 'failed' });
+
+  const result = await controller.submit({
+    requestId: 'rule-fallback',
+    text: '有哪些经销商回款逾期了',
+  });
+
+  assert.equal(result.kind, 'submitted');
+  assert.equal(result.kind === 'submitted' ? result.evidence : undefined, 'core_entity');
+  assert.deepEqual(result.kind === 'submitted' ? result.target : undefined, {
+    sessionId: 'receivables',
+  });
+  assert.equal(routed.length, 1);
+  assert.equal(actions.length, 1);
+});
+
+test('a verdict that names a candidate outside the Host-issued set is discarded', async () => {
+  const { controller, actions } = modelRoutingHarness({
+    kind: 'candidate',
+    candidateRef: 'whc_not_in_the_set',
+  });
+
+  const result = await controller.submit({
+    requestId: 'unknown-candidate',
+    text: '有哪些经销商回款逾期了',
+  });
+
+  assert.equal(result.kind, 'submitted');
+  assert.deepEqual(result.kind === 'submitted' ? result.target : undefined, {
+    sessionId: 'receivables',
+  });
+  assert.equal(result.kind === 'submitted' ? result.evidence : undefined, 'core_entity');
+  assert.deepEqual((actions[0] as { proposal: { candidateRef: string } }).proposal, {
+    disposition: 'delegate_existing',
+    candidateRef: 'whc_receivables',
+  });
+});
+
+test('the routing model is not consulted for an explicit target or a named Session', async () => {
+  const explicit = modelRoutingHarness({ kind: 'candidate', candidateRef: 'whc_inventory' });
+  const explicitResult = await explicit.controller.submit({
+    requestId: 'explicit-target',
+    text: '应收账款有哪些客户拖着没付',
+    explicitTarget: { sessionId: 'inventory' },
+  });
+  assert.deepEqual(explicitResult.kind === 'submitted' ? explicitResult.target : undefined, {
+    sessionId: 'inventory',
+  });
+  assert.equal(explicit.routed.length, 0);
+
+  const named = modelRoutingHarness({ kind: 'candidate', candidateRef: 'whc_inventory' });
+  const namedResult = await named.controller.submit({
+    requestId: 'named-session',
+    text: '在「经销商回款逾期预警」里再查一次',
+  });
+  assert.equal(namedResult.kind, 'submitted');
+  assert.deepEqual(namedResult.kind === 'submitted' ? namedResult.target : undefined, {
+    sessionId: 'receivables',
+  });
+  assert.equal(namedResult.kind === 'submitted' ? namedResult.evidence : undefined, 'exact_session_name');
+  assert.equal(named.routed.length, 0);
+});
+
+function candidateSetWith(
+  marker: string,
+  entries: Array<[string, string, string]>,
+): WorkHubCoordinationCandidatesResult {
+  return {
+    candidateSetId: `sha256:${marker.repeat(64)}`,
+    candidates: entries.map(([candidateRef, sessionId, sessionName]) => ({
+      candidateRef,
+      sessionId,
+      sessionName,
+      workspace: {
+        target: { kind: 'host_path' as const, path: '/workspace/analysis' },
+        hostCwd: '/workspace/analysis',
+      },
+      state: 'active' as const,
+      updatedAt: 1,
+    })),
+  };
+}
+
+function churnHarness(input: {
+  sets: WorkHubCoordinationCandidatesResult[];
+  verdict?: { candidateSetId: string; candidateRef: string };
+  rejectFirstWrite?: true;
+}) {
+  const sessions = port([
+    session('receivables', { sessionName: '经销商回款逾期预警', updatedAt: 3 }),
+  ]);
+  sessions.submit = async () => {
+    throw new Error('renderer direct submit must not be used');
+  };
+  const reads: string[] = [];
+  const actions: unknown[] = [];
+  const controller = createGatedWorkHubController({
+    sessions,
+    coordination: {
+      open: async () => ({ close: async () => undefined }),
+      answer: async (turn) => ({ turnId: turn.turnId }),
+      record: async (turn) => ({ turnId: turn.turnId }),
+      candidates: async () => {
+        // Each read returns the next set, standing in for Sessions that changed
+        // state; the last set then stays current.
+        const set = input.sets[Math.min(reads.length, input.sets.length - 1)]!;
+        reads.push(set.candidateSetId);
+        return set;
+      },
+      ...(input.verdict
+        ? {
+            route: async () => ({
+              ok: true as const,
+              result: {
+                candidateSetId: input.verdict!.candidateSetId,
+                target: { kind: 'candidate' as const, candidateRef: input.verdict!.candidateRef },
+              },
+            }),
+          }
+        : {}),
+      act: async (action) => {
+        actions.push(action);
+        if (input.rejectFirstWrite && actions.length === 1) {
+          throw Object.assign(new Error('WorkHub Session candidates changed; refresh before delegating'), {
+            name: 'WorkHubCoordinationFailure',
+            code: 'operation_conflict',
+          });
+        }
+        return {
+          disposition: 'delegate_existing',
+          targetSessionId: 'receivables',
+          targetTurnId: 'target-turn',
+        };
+      },
+    },
+  });
+  return { controller, reads, actions };
+}
+
+test('a model verdict still lands when Sessions change state while the model is deciding', async () => {
+  const shown = candidateSetWith('a', [['whcA_receivables', 'receivables', '经销商回款逾期预警']]);
+  const current = candidateSetWith('b', [['whcB_receivables', 'receivables', '经销商回款逾期预警']]);
+  const { controller, actions } = churnHarness({
+    sets: [shown, current],
+    verdict: { candidateSetId: current.candidateSetId, candidateRef: 'whcB_receivables' },
+  });
+
+  const result = await controller.submit({
+    requestId: 'set-moved-during-verdict',
+    text: '应收账款有哪些客户拖着没付',
+  });
+
+  assert.equal(result.kind, 'submitted');
+  assert.deepEqual(
+    result.kind === 'submitted'
+      ? { target: result.target, evidence: result.evidence }
+      : result,
+    { target: { sessionId: 'receivables' }, evidence: 'model' },
+  );
+  // The write names the candidate from the set that is current now.
+  assert.deepEqual(actions, [{
+    actionId: 'set-moved-during-verdict',
+    userText: '应收账款有哪些客户拖着没付',
+    candidateSetId: current.candidateSetId,
+    proposal: { disposition: 'delegate_existing', candidateRef: 'whcB_receivables' },
+  }]);
+});
+
+test('a delegation is retried once when the candidate set moves between reading and writing', async () => {
+  const first = candidateSetWith('a', [['whcA_receivables', 'receivables', '经销商回款逾期预警']]);
+  const second = candidateSetWith('b', [['whcB_receivables', 'receivables', '经销商回款逾期预警']]);
+  const third = candidateSetWith('c', [['whcC_receivables', 'receivables', '经销商回款逾期预警']]);
+  const { controller, actions } = churnHarness({
+    sets: [first, second, third],
+    rejectFirstWrite: true,
+  });
+
+  const result = await controller.submit({
+    requestId: 'set-moved-before-write',
+    text: '有哪些经销商回款逾期了',
+  });
+
+  assert.equal(result.kind, 'submitted');
+  assert.equal(result.kind === 'submitted' ? result.turnId : undefined, 'target-turn');
+  assert.deepEqual(
+    actions.map((action) => (action as { candidateSetId: string }).candidateSetId),
+    [second.candidateSetId, third.candidateSetId],
+  );
 });
