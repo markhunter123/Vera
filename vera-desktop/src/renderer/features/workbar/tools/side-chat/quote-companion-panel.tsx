@@ -33,19 +33,19 @@ import {
 } from '@vera/ui';
 import type { ComposerProps } from '../../../../../../../vera-ui/dist/composer.d.ts';
 import type { SessionSummary } from '@vera/core/session';
-import { useQuoteCompanion } from './use-quote-companion';
-import { useComposerAttachments } from '../../../../use-composer-attachments';
-import { preflightAttachmentItems } from '../../../../attachment-preflight';
-import { toComposerIngestItems } from '../../../../composer-attachments';
+import { useQuoteCompanion } from './use-quote-companion.js';
+import { useComposerAttachments } from '../../../../use-composer-attachments.js';
+import { preflightAttachmentItems } from '../../../../attachment-preflight.js';
+import { toComposerIngestItems } from '../../../../composer-attachments.js';
 import { getDesktopConversationCopy } from '../../../../locales/conversation-copy.js';
-import { deriveTurnFooterActions } from '../../../../turn-footer-actions';
+import { deriveTurnFooterActions } from '../../../../turn-footer-actions.js';
 import type {
   CompanionQuoteTarget,
   CompanionQuoteSnapshot,
   StagedCompanionQuote,
 } from './quote-companion-panel-state';
 import type { CompanionForkVisibilityEvent } from './quote-companion-visibility';
-import { readScrollMotionBehavior } from '../../../../scroll-motion-policy';
+import { readScrollMotionBehavior } from '../../../../scroll-motion-policy.js';
 import { useWorkbarServices } from '../../services-context.js';
 
 /**

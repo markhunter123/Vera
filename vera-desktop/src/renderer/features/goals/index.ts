@@ -17,7 +17,7 @@
  * under the License.
  */
 
-export { GoalHost } from './ui/goal-host';
-export { GoalServicesProvider } from './services-context';
-export { useGoalController } from './controller/use-goal-controller';
+export { GoalHost } from './ui/goal-host.js';
+export { GoalServicesProvider } from './services-context.js';
+export { useGoalController } from './controller/use-goal-controller.js';
 export type { GoalServices } from './ports';

@@ -25,7 +25,7 @@ import { Composer, useUiLocale } from '@vera/ui';
 import type { ComposerProps } from '../../../../../../vera-ui/dist/composer.d.ts';
 import type { ChatModelChoice } from '@vera/core/chat-model-choice';
 import type { SessionSummary } from '@vera/core/session';
-import { getShellCopy } from '../../../locales/shell-copy';
+import { getShellCopy } from '../../../locales/shell-copy.js';
 import type {
   SessionWorkbarPanelsState,
   SessionWorkbarPlacement,

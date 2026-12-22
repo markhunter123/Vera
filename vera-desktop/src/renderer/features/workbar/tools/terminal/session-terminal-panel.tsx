@@ -28,12 +28,12 @@ import { useUiLocale } from '@vera/ui';
 import { ICON_SIZE, Terminal as TerminalIcon } from '@vera/ui/icons';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
-import { getDesktopConversationCopy } from '../../../../locales/conversation-copy';
-import { SessionTerminalHydration } from './session-terminal-hydration';
-import { suppressTerminalQueryReplies } from './session-terminal-query';
-import { scheduleTerminalFrame } from './session-terminal-frame';
+import { getDesktopConversationCopy } from '../../../../locales/conversation-copy.js';
+import { SessionTerminalHydration } from './session-terminal-hydration.js';
+import { suppressTerminalQueryReplies } from './session-terminal-query.js';
+import { scheduleTerminalFrame } from './session-terminal-frame.js';
 import { useWorkbarServices } from '../../services-context.js';
-import { getTerminalFontSize, subscribeTerminalFontSize } from '../../../../theme';
+import { getTerminalFontSize, subscribeTerminalFontSize } from '../../../../theme.js';
 
 function terminalTheme(element: HTMLElement) {
   const styles = getComputedStyle(element);

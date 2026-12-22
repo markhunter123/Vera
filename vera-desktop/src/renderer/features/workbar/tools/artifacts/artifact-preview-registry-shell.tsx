@@ -31,7 +31,7 @@ import {
   formatPreviewSize,
   resolvePreviewKind,
 } from '@vera/ui/artifact-preview-registry';
-import { getArtifactCopy, type ArtifactCopy } from '../../../../locales/artifact-copy';
+import { getArtifactCopy, type ArtifactCopy } from '../../../../locales/artifact-copy.js';
 import { useWorkbarServices } from '../../services-context.js';
 
 /**

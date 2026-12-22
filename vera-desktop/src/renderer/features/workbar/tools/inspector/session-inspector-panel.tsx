@@ -34,7 +34,7 @@ import {
   type InspectorCopy,
   inspectorStepKindLabel,
 } from '../../../../locales/conversation-copy.js';
-import { formatCny } from '../../../../usage-currency';
+import { formatCny } from '../../../../usage-currency.js';
 import {
   deriveInspectorOverviewModel,
   estimatedSessionCost,

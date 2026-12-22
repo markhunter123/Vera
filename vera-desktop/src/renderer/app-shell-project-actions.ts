@@ -24,10 +24,10 @@ import type {
   DesktopProjectCapabilities,
   DesktopRuntimeHostRef,
 } from '../preload/bridge-contract.js';
-import { openPathActionErrorMessage } from './app-shell-copy';
-import { openPathActionLabel, openPathFailureCopy } from './open-path';
+import { openPathActionErrorMessage } from './app-shell-copy.js';
+import { openPathActionLabel, openPathFailureCopy } from './open-path.js';
 import { getShellCopy, localizedShellErrorMessage } from './locales/shell-copy.js';
-import { isSessionWorkspaceUnavailableError, showSessionWorkspaceUnavailableToast } from './session-workspace-errors';
+import { isSessionWorkspaceUnavailableError, showSessionWorkspaceUnavailableToast } from './session-workspace-errors.js';
 import {
   defaultRuntimeHostDiagnosticTarget,
   runOnDefaultRuntimeHost,

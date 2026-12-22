@@ -31,7 +31,7 @@ import { generalizedErrorMessage, generalizedErrorMessageChinese } from '@vera/c
 import { type GitReviewReadResult } from '@vera/core/git-review';
 import { DiffCodePreview, useUiLocale } from '@vera/ui';
 import { ICON_SIZE, GitBranch } from '@vera/ui/icons';
-import { getDesktopConversationCopy } from '../../../../locales/conversation-copy';
+import { getDesktopConversationCopy } from '../../../../locales/conversation-copy.js';
 import { useWorkbarServices } from '../../services-context.js';
 
 const REVIEW_FILE_PAGE_SIZE = 20;

@@ -76,7 +76,7 @@ import { Section } from '@astryxdesign/core/Section';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import type { SessionSummary } from '@vera/core/session';
-import { QuoteCompanionPanel } from '../tools/side-chat/quote-companion-panel';
+import { QuoteCompanionPanel } from '../tools/side-chat/quote-companion-panel.js';
 import {
   type SessionWorkbarTab,
   type SessionWorkbarTabKind,
@@ -86,9 +86,9 @@ import {
   sessionWorkbarTabsExcept,
   sessionWorkbarTabsToRight,
   terminalRefFromWorkbarTab,
-} from '../model/workbar-tabs';
-import { useSessionTasks } from '../tools/tasks/use-session-tasks';
-import { WorkbarToggle } from './workbar-toggle';
+} from '../model/workbar-tabs.js';
+import { useSessionTasks } from '../tools/tasks/use-session-tasks.js';
+import { WorkbarToggle } from './workbar-toggle.js';
 import { WorkBoardPanel } from '../../../work-board-panel.js';
 import { getDesktopConversationCopy } from '../../../locales/conversation-copy.js';
 import type {

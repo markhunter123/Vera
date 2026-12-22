@@ -21,7 +21,7 @@ import { Icon } from '@astryxdesign/core/Icon';
 import { Tooltip } from '@astryxdesign/core/Tooltip';
 import { IconButton, useUiLocale } from '@vera/ui';
 import { PanelRightClose, PanelRightOpen } from '@vera/ui/icons';
-import { getShellCopy } from '../../../locales/shell-copy';
+import { getShellCopy } from '../../../locales/shell-copy.js';
 
 /** Shared titlebar/panel toggle for the Workbar column. */
 export function WorkbarToggle(props: {

@@ -101,8 +101,8 @@ import {
   Search,
   Terminal,
 } from '@vera/ui/icons';
-import { getMcpCatalog, catalogEntryMatches, type McpCatalogEntry } from './mcp-catalog';
-import { McpBrandMark, hasMcpBrandMark } from './mcp-brand-marks';
+import { getMcpCatalog, catalogEntryMatches, type McpCatalogEntry } from './mcp-catalog.js';
+import { McpBrandMark, hasMcpBrandMark } from './mcp-brand-marks.js';
 import {
   createEmptyMcpDraft,
   mcpConfigFromDraft,
@@ -110,10 +110,10 @@ import {
   mcpDraftFromConfig,
   presentMcpNegotiatedProtocol,
   type McpEditorDraft,
-} from './mcp-page-model';
-import { settingsActionErrorMessage } from './settings/settings-error-copy';
-import { getMcpCopy, type McpCopy } from './locales/mcp-copy';
-import { formatCommandLine } from './mcp-command-line';
+} from './mcp-page-model.js';
+import { settingsActionErrorMessage } from './settings/settings-error-copy.js';
+import { getMcpCopy, type McpCopy } from './locales/mcp-copy.js';
+import { formatCommandLine } from './mcp-command-line.js';
 import {
   defaultRuntimeHostDiagnosticTarget,
   runOnDefaultRuntimeHost,
@@ -122,7 +122,7 @@ import {
 import {
   validateMcpEditorDraft,
   type McpEditorErrors,
-} from './mcp-editor-validation';
+} from './mcp-editor-validation.js';
 
 type EditorState =
   | { mode: 'manual'; draft: McpEditorDraft; editingId: string | null }

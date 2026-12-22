@@ -33,7 +33,7 @@ import {
   type ThemePreference,
 } from '@vera/core/settings';
 import { TYPE_SCALE_BASE_PX } from './astryx-theme/type-scale.js';
-import { safeLocalStorageGet, safeLocalStorageSet } from './browser-storage';
+import { safeLocalStorageGet, safeLocalStorageSet } from './browser-storage.js';
 import { compositeScrimOverBackground, parseCssRgbColor } from './titlebar-dim-color.js';
 
 const DARK_CLASS = 'dark';

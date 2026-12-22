@@ -17,10 +17,10 @@
  * under the License.
  */
 
-export { WorkbarHost } from './ui/workbar-host';
-export { WorkbarSurface } from './ui/workbar-surface';
-export { WorkbarTitlebarActions } from './ui/workbar-toggle';
-export { WorkbarServicesProvider } from './services-context';
-export { useWorkbarController } from './controller/use-workbar-controller';
+export { WorkbarHost } from './ui/workbar-host.js';
+export { WorkbarSurface } from './ui/workbar-surface.js';
+export { WorkbarTitlebarActions } from './ui/workbar-toggle.js';
+export { WorkbarServicesProvider } from './services-context.js';
+export { useWorkbarController } from './controller/use-workbar-controller.js';
 export type { SessionWorkbarTabKind } from './model/workbar-tabs';
 export type { WorkbarServices } from './ports';

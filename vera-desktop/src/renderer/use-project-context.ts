@@ -30,7 +30,7 @@ import {
   type AppShellProjectActions,
   type RendererAppInfo,
   type SessionProjectInfoState,
-} from './app-shell-project-actions';
+} from './app-shell-project-actions.js';
 import {
   runIfDefaultRuntimeHostCurrent,
   runOnDefaultRuntimeHost,
