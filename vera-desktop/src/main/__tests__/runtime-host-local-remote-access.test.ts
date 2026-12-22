@@ -29,7 +29,13 @@ const RECOVERY_DEPLOYMENT_ID = '33333333-3333-4333-8333-333333333333';
 import { createDesktopLocalRuntimeHostRemoteAccess } from '../runtime-host-local-remote-access.js';
 import type { createDesktopRuntimeHostLocalOperator } from '../runtime-host-local-operator.js';
 
-test('enabling remote access hands the same root to one managed service before Desktop resumes', async (t) => {
+// Local Runtime Host remote access is only supported on macOS and Linux
+// (see supported() in runtime-host-local-remote-access.ts).
+const LOCAL_REMOTE_ONLY = {
+  skip: process.platform === 'win32' && 'Local Runtime Host remote access requires macOS or Linux',
+};
+
+test('enabling remote access hands the same root to one managed service before Desktop resumes', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-remote-access-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
@@ -198,7 +204,7 @@ test('revokes the one Local sharing authority without changing peer connectivity
   ]);
 });
 
-test('an interrupted Local Host handoff converges to its exact managed service', async (t) => {
+test('an interrupted Local Host handoff converges to its exact managed service', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-remote-access-recovery-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
@@ -263,7 +269,7 @@ test('an interrupted Local Host handoff converges to its exact managed service',
   );
 });
 
-test('startup replays the persisted peer intent instead of gating recovery on status', async (t) => {
+test('startup replays the persisted peer intent instead of gating recovery on status', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-peer-recovery-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
@@ -336,7 +342,7 @@ test('startup replays the persisted peer intent instead of gating recovery on st
   );
 });
 
-test('re-enabling a managed peer forwards explicit interruption authority', async (t) => {
+test('re-enabling a managed peer forwards explicit interruption authority', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-peer-interrupt-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
@@ -397,7 +403,7 @@ test('re-enabling a managed peer forwards explicit interruption authority', asyn
   );
 });
 
-test('startup completes an exact persisted uninstall intent after Desktop interruption', async (t) => {
+test('startup completes an exact persisted uninstall intent after Desktop interruption', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-uninstall-recovery-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
@@ -464,7 +470,7 @@ test('startup completes an exact persisted uninstall intent after Desktop interr
   });
 });
 
-test('startup resumes deployment cleanup without repeating a completed uninstall', async (t) => {
+test('startup resumes deployment cleanup without repeating a completed uninstall', LOCAL_REMOTE_ONLY, async (t) => {
   const base = await mkdtemp(join(tmpdir(), 'vera-local-cleanup-recovery-'));
   t.after(() => rm(base, { recursive: true, force: true }));
   const clientDataRoot = join(base, 'client');
