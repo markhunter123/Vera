@@ -30,6 +30,10 @@ import { getBotSettingsCopy } from '../locales/settings-bot-copy';
 import { SettingsPage, SettingsRow, SettingsSection } from './settings-section';
 import { dotForStatus } from '@vera/ui';
 
+// Platforms offered under "接入更多渠道". The other providers stay in
+// BOT_PROVIDERS so any channel already configured keeps showing and reconciling.
+const CONNECTABLE_PROVIDERS: ReadonlyArray<BotProvider> = ['feishu', 'wecom'];
+
 /**
  * Remote-access overview: the "正在使用" list of configured channels plus
  * the catalog of platforms that can still be connected. Pure presentation —
@@ -77,7 +81,9 @@ export function BotChatOverview(props: {
       const activityDelta = (right.status?.lastEventAt ?? 0) - (left.status?.lastEventAt ?? 0);
       return activityDelta || left.index - right.index;
     });
-  const availableChannels = overviewChannels.filter((entry) => !entry.configured);
+  const availableChannels = overviewChannels.filter(
+    (entry) => !entry.configured && CONNECTABLE_PROVIDERS.includes(entry.provider),
+  );
 
   // Astryx convergence: the overview was the last page speaking the
   // pre-#1972 dialect — bespoke page container, section-header dialect,
