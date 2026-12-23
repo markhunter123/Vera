@@ -2446,6 +2446,7 @@ test('submit keeps unmatched non-executable conversation in WorkHub', async () =
     strategyId: WORKHUB_ROUTING_STRATEGY_ID,
     requestId: 'request-discussion',
     text: '你觉得统一入口最重要的价值是什么？',
+    coordinationTurnId: 'coordination-turn',
   });
   assert.equal(created, false);
   assert.deepEqual(actions, [
@@ -3087,6 +3088,9 @@ function modelRoutingHarness(
       },
       act: async (input) => {
         actions.push(input);
+        if (input.proposal.disposition === 'answer_here') {
+          return { disposition: 'answer_here', coordinationTurnId: 'answer-turn' };
+        }
         return input.proposal.disposition === 'create_new'
           ? { disposition: 'create_new', targetSessionId: 'created', targetTurnId: 'created-turn' }
           : {

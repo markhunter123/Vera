@@ -106,7 +106,7 @@ node native/runtime-host-peer/build.mjs
 
 ## 桌面快捷方式（本机）
 
-- 桌面 `Vera.lnk` → `D:\project\vera-launcher\Vera.vbs`：无控制台窗口启动**已构建**的应用（`npm --workspace @vera/desktop run start`），图标为 Beacon T（Vera.ico）
+- 桌面 `Vera.lnk` → `C:\AIproject\vera-launcher\Vera.vbs` → `Vera.cmd` → `node vera-desktop\scripts\start-dev-app.mjs`：无控制台窗口启动**已构建**的应用（等价于 `npm --workspace @vera/desktop run start`），图标为 Beacon T（`C:\AIproject\vera-launcher\Vera.ico`，取自 `vera-desktop/assets/vera-mark.ico`）；`Vera.cmd` 启动前会清掉 `ELECTRON_RUN_AS_NODE`
 - 快捷方式启动的是 `dist-renderer` 预构建产物，**改代码后需先 `npm run build`（或至少 `npm --workspace @vera/desktop run build:renderer`）**，快捷方式才会反映新代码
 - 启动日志：`%TEMP%\vera-launch.log`；启动失败且无窗口时先查它
 - 单实例锁：dev 实例（`npm run dev`）在跑时，快捷方式启动会被吸收退出；反之亦然

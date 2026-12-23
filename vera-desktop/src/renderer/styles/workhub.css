@@ -52,7 +52,6 @@
   align-items: flex-start;
   margin-top: var(--space-6, 24px);
   padding: 0 var(--space-3, 12px) 24px;
-  border-bottom: 1px solid var(--color-border-subtle, var(--border));
 }
 
 .workhub-header h1,
@@ -109,7 +108,6 @@
   flex-direction: column;
   gap: 8px;
   padding: 24px 0;
-  border-bottom: 1px solid var(--color-border-subtle, var(--border));
 }
 
 .workhub-message {
@@ -117,12 +115,18 @@
 }
 
 .workhub-user-bubble p,
-.workhub-assistant-bubble p,
+.workhub-assistant-bubble p:not([data-vera-contract="markdown"] p),
 .workhub-result {
   margin: 0;
   line-height: 1.65;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* The answer is rendered Markdown, like an assistant turn in the transcript. */
+.workhub-answer {
+  margin-top: 12px;
+  color: var(--color-text-primary, var(--foreground));
 }
 
 .workhub-assistant-bubble > small,
@@ -221,22 +225,31 @@
   font-size: var(--font-size-body-xs, 12px);
 }
 
+/* A compact pill centred above the composer, sized to its own label. Stretched
+   across the reading column it read as an empty field rather than an action. */
 .workhub-return {
-  display: block;
-  width: min(var(--vera-reading-measure), calc(100% - var(--space-8)));
-  margin: 0 auto 8px;
-  padding: 7px 12px;
-  border: 1px solid var(--color-border-subtle, var(--border));
-  border-radius: var(--radius-control, 6px);
-  background: var(--color-background-secondary, var(--muted));
-  color: var(--color-text-secondary, var(--muted-foreground));
-  font: inherit;
-  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  width: fit-content;
+  max-width: min(var(--vera-reading-measure), calc(100% - var(--space-8)));
+  height: var(--h-control-sm);
+  margin: 0 auto var(--space-2);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: var(--border-width-hairline) solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--background-elevated);
+  color: var(--foreground-secondary);
+  font: var(--vera-text-supporting);
+  box-sizing: border-box;
+  transition:
+    color var(--duration-base) var(--ease-out-strong),
+    border-color var(--duration-base) var(--ease-out-strong);
 }
 
 .workhub-return:hover {
-  color: var(--color-text-primary, var(--foreground));
-  border-color: var(--color-border-strong, var(--border-strong));
+  color: var(--foreground);
+  border-color: var(--border-strong);
 }
 
 @media (max-width: 720px) {

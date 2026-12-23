@@ -805,3 +805,31 @@ test('desktop adapter derives stable origin evidence from the existing Session l
   assert.deepEqual(second, first);
   assert.equal(reads, 1);
 });
+
+test('projects a WorkHub answer whole instead of clipping the conversation text', () => {
+  // 600 characters used to be the ceiling for every projected turn, which cut a
+  // normal answer mid-sentence and ended it with an ellipsis.
+  const answer = `${'库存周转率没有统一标准，要看行业和商业模式。'.repeat(40)}\n\n最后一句结束。`;
+  assert.equal(Array.from(answer).length > 600, true);
+  const turns = projectWorkHubCoordinationTurns([
+    {
+      type: 'user',
+      id: 'user-1',
+      turnId: 'turn-answer',
+      ts: 10,
+      text: '库存周转率一般多少算健康'.repeat(80),
+    },
+    { type: 'assistant', id: 'assistant-1', turnId: 'turn-answer', ts: 11, text: answer, modelId: 'test-model' },
+    {
+      type: 'turn_state',
+      id: 'state-1',
+      turnId: 'turn-answer',
+      ts: 12,
+      status: 'completed',
+      partialOutputRetained: false,
+    },
+  ]);
+  assert.equal(turns[0]?.result, answer);
+  assert.equal(turns[0]?.text, '库存周转率一般多少算健康'.repeat(80));
+  assert.equal(turns[0]?.result?.endsWith('最后一句结束。'), true);
+});

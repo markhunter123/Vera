@@ -67,7 +67,7 @@ import {
   reconcileInteractions,
 } from '@vera/ui';
 import type { ConnectionEvent } from '@vera/core/connections';
-import { GitBranch, MessageCircleQuestion, Minimize2, Network } from '@vera/ui/icons';
+import { ArrowLeft, GitBranch, ICON_SIZE, MessageCircleQuestion, Minimize2, Network } from '@vera/ui/icons';
 import { Button } from '@astryxdesign/core/Button';
 import { useKeyboardHelp } from './keyboard-help';
 import { useCommandPalette } from './command-palette';
@@ -2956,6 +2956,7 @@ function AppShellContent({
                       <Button
                         className="workhub-return"
                         label={uiLocale === 'zh' ? '返回 WorkHub' : 'Return to WorkHub'}
+                        icon={<ArrowLeft size={ICON_SIZE.chrome} aria-hidden="true" />}
                         variant="secondary"
                         size="sm"
                         onClick={openWorkHub}

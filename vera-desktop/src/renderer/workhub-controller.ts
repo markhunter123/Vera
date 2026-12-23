@@ -145,6 +145,8 @@ export type WorkHubSubmission = (
       kind: 'discussion';
       requestId: string;
       text: string;
+      /** The Host's durable answer turn when it differs from the request id. */
+      coordinationTurnId?: string;
     }
   | {
       kind: 'waiting';
@@ -852,12 +854,17 @@ function createWorkHubControllerImplementation(deps: {
         };
       }
       if (decision.kind === 'discussion') {
+        let coordinationTurnId: string | undefined;
         if (candidateSet) {
-          await coordination.act({
+          const admitted = await coordination.act({
             actionId: input.requestId,
             userText: input.text,
             proposal: { disposition: 'answer_here' },
           });
+          if (admitted.disposition !== 'answer_here') {
+            throw new Error('WorkHub Action Gate returned an unexpected disposition');
+          }
+          coordinationTurnId = admitted.coordinationTurnId;
         } else {
           await coordination.answer({
             turnId: input.requestId,
@@ -869,6 +876,7 @@ function createWorkHubControllerImplementation(deps: {
           strategyId: WORKHUB_ROUTING_STRATEGY_ID,
           requestId: input.requestId,
           text: input.text,
+          ...(coordinationTurnId ? { coordinationTurnId } : {}),
         };
       }
       let target: WorkHubSessionTarget;

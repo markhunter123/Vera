@@ -26,7 +26,7 @@ import {
 } from '@astryxdesign/core';
 import { Button } from '@astryxdesign/core/Button';
 import type { UiLocale } from '@vera/core/ui-locale';
-import { ChatSurfaceLayout, Composer } from '@vera/ui';
+import { ChatSurfaceLayout, Composer, MarkdownBody, redactSecrets } from '@vera/ui';
 import type {
   WorkHubController,
   WorkHubCoordinationTurn,
@@ -127,16 +127,28 @@ export function visibleWorkHubConversation(
   coordination: readonly WorkHubCoordinationTurn[];
   local: readonly WorkHubConversationTurn[];
 } {
-  const localByRequestId = new Map(local.map((turn) => [turn.requestId, turn]));
-  const visibleCoordination = coordination.filter(
-    (turn) =>
-      localByRequestId.get(turn.turnId)?.outcome?.kind === 'discussion' ||
-      !localByRequestId.has(turn.turnId),
-  );
+  // A local discussion turn is only a placeholder until the durable answer
+  // arrives. The Host's answer turn can carry a derived turn id different from
+  // the request id, so both identities are matched against the transcript.
+  const localByTurnId = new Map<string, WorkHubConversationTurn>();
+  for (const turn of local) {
+    localByTurnId.set(turn.requestId, turn);
+    if (turn.outcome?.kind === 'discussion' && turn.outcome.coordinationTurnId) {
+      localByTurnId.set(turn.outcome.coordinationTurnId, turn);
+    }
+  }
+  const visibleCoordination = coordination.filter((turn) => {
+    const localTurn = localByTurnId.get(turn.turnId);
+    return localTurn?.outcome?.kind === 'discussion' || !localTurn;
+  });
   const coordinationTurnIds = new Set(coordination.map(({ turnId }) => turnId));
-  const visibleLocal = local.filter(
-    (turn) => turn.outcome?.kind !== 'discussion' || !coordinationTurnIds.has(turn.requestId),
-  );
+  const visibleLocal = local.filter((turn) => {
+    if (turn.outcome?.kind !== 'discussion') return true;
+    return (
+      !coordinationTurnIds.has(turn.requestId) &&
+      !(turn.outcome.coordinationTurnId && coordinationTurnIds.has(turn.outcome.coordinationTurnId))
+    );
+  });
   return { coordination: visibleCoordination, local: visibleLocal };
 }
 
@@ -372,6 +384,9 @@ export function WorkHubSurface(props: {
           onStop={() => {}}
           sendBlocked={pending || !surfaceReady}
           modelLabel="WorkHub"
+          // The Host picks the model (the default model); the static WorkHub chip
+          // is not a missing-model state, so it must not show the red dot.
+          showStaticModelUnavailableStatus={false}
         />
       )}
     >
@@ -481,6 +496,7 @@ export function WorkHubCoordinationStatus(props: {
           onStop={() => {}}
           sendBlocked
           modelLabel="WorkHub"
+          showStaticModelUnavailableStatus={false}
         />
       )}
     >
@@ -555,7 +571,9 @@ function CoordinationTurnView(props: {
           {props.copy.sentTo} {props.turn.assignment.targetSessionName} · {props.copy.accepted}
         </p>
       ) : props.turn.result ? (
-        <p className="workhub-result">{props.turn.result}</p>
+        <div className="workhub-answer">
+          <MarkdownBody text={redactSecrets(props.turn.result)} density="compact" />
+        </div>
       ) : props.turn.state === 'running' ? (
         <p className="workhub-status" role="status">{props.copy.answering}</p>
       ) : (

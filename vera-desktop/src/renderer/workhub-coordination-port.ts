@@ -37,7 +37,6 @@ import type {
   OperationOutcome,
   OperationError,
 } from '@vera/runtime-host/protocol';
-import { boundedWorkHubTimelineText } from './workhub-controller.js';
 import type { WorkHubDesktopTranscriptBridge } from './workhub-session-port.js';
 
 const WORKHUB_COORDINATION_TURN_LIMIT = 40;
@@ -130,7 +129,7 @@ export function projectWorkHubCoordinationTurns(
       turns.push({
         messageId: message.id,
         turnId: message.coordinationTurnId,
-        text: boundedWorkHubTimelineText(message.userText),
+        text: message.userText.trim(),
         state: 'completed',
         assignment: {
           targetSessionId: message.targetSessionId,
@@ -141,7 +140,9 @@ export function projectWorkHubCoordinationTurns(
       continue;
     }
     if (message.type === 'user') {
-      const text = boundedWorkHubTimelineText(userFacingText(message));
+      // The WorkHub transcript is the conversation itself, not a routing
+      // summary: both the user's message and the answer are shown whole.
+      const text = userFacingText(message).trim();
       if (!text) continue;
       turns.push({
         messageId: message.id,
@@ -156,7 +157,7 @@ export function projectWorkHubCoordinationTurns(
     if (message.type !== 'assistant') continue;
     const userIndex = latestUserIndexByTurnId.get(message.turnId);
     if (userIndex === undefined) continue;
-    const result = boundedWorkHubTimelineText(message.text);
+    const result = message.text.trim();
     turns[userIndex] = {
       ...turns[userIndex]!,
       ...(result ? { result } : {}),

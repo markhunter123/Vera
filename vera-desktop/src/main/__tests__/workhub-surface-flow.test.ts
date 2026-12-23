@@ -494,3 +494,35 @@ function fakeController(input: {
     resetVisitContext: () => undefined,
   };
 }
+
+test('surface hides the local discussion placeholder when the Host answer turn has a derived id', () => {
+  const local = [
+    {
+      requestId: 'request-discussion',
+      text: '库存周转率一般多少算健康',
+      state: 'settled' as const,
+      outcome: {
+        kind: 'discussion' as const,
+        strategyId: WORKHUB_ROUTING_STRATEGY_ID,
+        requestId: 'request-discussion',
+        text: '库存周转率一般多少算健康',
+        coordinationTurnId: 'wha_derived_turn',
+      },
+    },
+  ];
+  const durable = [
+    {
+      messageId: 'user-message',
+      turnId: 'wha_derived_turn',
+      text: '库存周转率一般多少算健康',
+      result: '没有绝对标准，要看行业。',
+      state: 'completed' as const,
+      updatedAt: 10,
+    },
+  ];
+
+  assert.deepEqual(visibleWorkHubConversation(durable, local), {
+    coordination: durable,
+    local: [],
+  });
+});
