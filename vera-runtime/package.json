@@ -147,7 +147,7 @@
     "image-dimensions": "^2.5.1",
     "linkedom": "^0.18.13",
     "minisearch": "7.2.0",
-    "node-pty": "^1.2.0-beta.15",
+    "node-pty": "^1.2.0-beta.19",
     "qrcode": "^1.5.4",
     "socks": "^2.8.9",
     "socks-proxy-agent": "^10.1.0",
